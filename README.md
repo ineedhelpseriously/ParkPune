@@ -61,3 +61,9 @@ The entry and exit diagrams are illustrations. FC Road uses [OSM service road 11
 Each floor has a through aisle with an entry and exit. Studio can reverse traffic, move the aisle or find an open strip. Objects may not overlap it.
 
 The live site uses private Vercel Blob storage for reports and garage data. Production publishing requires the private studio URL. The localhost rules above apply to local development only.
+
+## Finding a bay and using tickets
+
+Filter paid parking by bay type to update map counts, floor counts and available choices together. Pick near entry selects the nearest matching free bay on the chosen floor, measured from the floor diagram's entry point. With All bays selected, the shortcut looks for a standard car bay.
+
+My bookings shows the next booking first. Save ticket downloads a PNG. Calendar exports an ICS event with a 15-minute reminder. Imported events are independent of ParkPune, so remove them manually after cancellation. Book again opens the same facility with the previous duration and bay type, subject to availability. It still requires confirmation.

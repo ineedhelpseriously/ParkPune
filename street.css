@@ -466,3 +466,270 @@ dialog select {
   min-height: 43px;
   max-width: 100%;
 }
+#upcoming[hidden] {
+  display: none;
+}
+#upcoming {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  border: 1px solid var(--accent);
+  margin: 0 0 14px;
+  padding: 12px;
+  gap: 12px;
+}
+#upcoming small {
+  display: block;
+  font-weight: 500;
+}
+#upcoming span:last-child {
+  margin-left: auto;
+  font-size: 19px;
+}
+.nextIcon {
+  background: var(--lime);
+  color: #15241b;
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-size: 18px;
+  font-weight: 800;
+}
+#lotFilters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+}
+#lotFilters label {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text);
+}
+#bayKind {
+  padding: 6px 9px;
+  font-size: 13px;
+}
+#lots {
+  margin-top: 12px;
+  border: 0;
+  padding: 0;
+}
+.bayCount {
+  font-size: 12px;
+  background: var(--shade);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+#nearEntry {
+  color: var(--accent);
+}
+.bayTools select {
+  max-width: 220px;
+}
+.pass {
+  padding: 0;
+  background: var(--shade);
+  border-radius: 16px;
+  overflow: hidden;
+  margin: 18px 0;
+}
+.stub {
+  color: #132212;
+  background: var(--lime);
+  padding: 20px 24px 24px;
+  position: relative;
+}
+.stub:after {
+  content: "";
+  position: absolute;
+  bottom: -7px;
+  left: 0;
+  width: 100%;
+  height: 14px;
+  background:
+    radial-gradient(circle at left center, var(--panel) 7px, transparent 8px),
+    radial-gradient(circle at right center, var(--panel) 7px, transparent 8px);
+}
+.passTop,
+.passNumbers,
+.passTimes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.passTop,
+.passNumbers small,
+.passTimes small {
+  font:
+    600 12px Consolas,
+    monospace;
+  letter-spacing: 0.65px;
+}
+.passTop span:last-child {
+  border: 1px solid #142b1840;
+  border-radius: 20px;
+  padding: 4px 9px;
+  letter-spacing: 0;
+}
+.stub h3 {
+  font-size: 23px;
+  letter-spacing: -0.7px;
+  margin: 16px 0 20px;
+  line-height: 1.15;
+}
+.passNumbers {
+  justify-content: flex-start;
+  gap: 24px;
+  font-size: 42px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -1.5px;
+}
+.passNumbers small {
+  color: inherit;
+  display: block;
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+.passNumbers > span {
+  font-weight: 400;
+  font-size: 22px;
+  opacity: 0.6;
+}
+.passNumbers .passPrice {
+  margin-left: auto;
+  text-align: right;
+  font-size: 30px;
+}
+.passTimes {
+  padding: 20px 24px;
+  border-top: 2px dashed #6a895840;
+  font-size: 13px;
+  color: var(--muted);
+}
+.passTimes div {
+  flex: 1;
+}
+.passTimes div + div {
+  border-left: 1px solid var(--line);
+  padding-left: 22px;
+}
+.passTimes b {
+  display: block;
+  color: var(--text);
+  font-size: 22px;
+  letter-spacing: -0.5px;
+}
+.passActions {
+  border-top: 1px solid var(--rule);
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  padding: 14px;
+}
+.passActions button {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.cancelPass {
+  background: transparent;
+  color: var(--muted);
+  padding: 6px 12px;
+  margin: 0 auto 12px;
+  border: 0;
+  font-size: 13px;
+}
+.cancelPass:hover {
+  text-decoration: underline;
+}
+details summary {
+  cursor: pointer;
+  margin: 14px 0;
+}
+@media (max-width: 600px) {
+  .stub {
+    padding: 16px;
+  }
+  .passTop {
+    font-size: 10px;
+    gap: 3px;
+  }
+  .stub h3 {
+    font-size: 20px;
+  }
+  .passNumbers {
+    font-size: 34px;
+    gap: 12px;
+  }
+  .passNumbers .passPrice {
+    font-size: 24px;
+  }
+  .passNumbers small,
+  .passTimes small {
+    font-size: 10px;
+    letter-spacing: 0.3px;
+  }
+  .passTimes {
+    padding: 16px;
+    gap: 6px;
+  }
+  .passTimes b {
+    font-size: 18px;
+  }
+  .passTimes div + div {
+    padding-left: 12px;
+  }
+  .passActions {
+    gap: 6px;
+    padding: 10px;
+  }
+  .passActions button {
+    font-size: 12px;
+    gap: 5px;
+    padding: 11px 4px;
+  }
+  .passActions svg.lucide {
+    width: 15px;
+    height: 15px;
+  }
+  #modal:has(.blueprint) .row button {
+    padding: 8px;
+    font-size: 12px;
+    gap: 4px;
+  }
+}
+@media (max-width: 600px) {
+  .longFloor {
+    display: none;
+  }
+  #modal .timeTools {
+    display: grid;
+    grid-template-columns: 1.55fr 1.15fr 0.85fr;
+  }
+  #modal .timeTools > * {
+    min-width: 0;
+    width: 100%;
+    padding: 8px 3px;
+    font-size: 12px;
+  }
+  #modal:has(.blueprint) .row {
+    margin: 8px 0;
+  }
+  .lotMeta {
+    font-size: 13px;
+  }
+  #modal #pickBay {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+  }
+  #modal .bayCount {
+    padding: 1px 3px;
+  }
+}

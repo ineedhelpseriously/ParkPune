@@ -44,12 +44,42 @@ const { chromium } = require("playwright");
       assert.notEqual(await p.innerText("#summary"), first);
     }
     await click("#lots button");
+    await p.selectOption("#lotType", "EV");
+    await click("#nearEntry");
+    assert.match(await p.locator("#pickBay option:checked").innerText(), /EV/);
+    assert.equal(await p.locator("#layout button:enabled:not(.EV)").count(), 0);
+    await p.selectOption("#lotType", "");
+    await click("#nearEntry");
+    assert.match(await p.locator("#pickBay option:checked").innerText(), /Car/);
     await click("#layout button:enabled");
     assert.ok(await p.inputValue("#pickBay"));
     await click("#pay");
     await click("#confirmBook");
     await p.waitForSelector(".card");
     const t = await p.evaluate(() => JSON.parse(localStorage.receipts)[0]);
+    assert.ok(await p.isVisible("#upcoming"));
+    for (const [label, suffix] of [
+      ["Save ticket", ".png"],
+      ["Calendar", ".ics"],
+    ]) {
+      const wait = p.waitForEvent("download");
+      await p.getByRole("button", { name: label, exact: true }).click();
+      const download = await wait;
+      assert.ok(download.suggestedFilename().endsWith(suffix));
+      const bytes = require("node:fs").readFileSync(await download.path());
+      assert.ok(!bytes.includes(t.key));
+      if (suffix === ".ics") assert.ok(bytes.includes("TRIGGER:-PT15M"));
+      else assert.equal(bytes.toString("ascii", 1, 4), "PNG");
+    }
+    await click(".passActions button:nth-child(3)");
+    await click("#returnPlan");
+    await click(".passActions button:last-child");
+    await p.waitForSelector("#layout");
+    await click("dialog button[aria-label=Close]");
+    await click("#upcoming");
+    console.log(
+      "Ticket export, calendar, filters, access and rebooking verified",
+    );
     const req = async (op, i, data) =>
       p.request.post("http://127.0.0.1:4173/garages", {
         data: { op, i, data },
@@ -76,10 +106,10 @@ const { chromium } = require("playwright");
       409,
     );
     p.once("dialog", (d) => d.dismiss());
-    await click(".card button");
+    await click(".cancelPass");
     assert.equal(await p.locator(".card").count(), 1);
     p.once("dialog", (d) => d.accept());
-    await click(".card button");
+    await click(".cancelPass");
     await p.waitForSelector(".card", { state: "detached" });
     await click("dialog button");
     await click("nav button:last-child");

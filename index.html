@@ -35,6 +35,7 @@
       <aside>
         <div class="kicker">Pune / Shivajinagar</div>
         <h1>Find parking</h1>
+        <button id="upcoming" hidden onclick="tickets()"></button>
         <div class="row modes">
           <button id="live"><i data-lucide="radio"></i>Live now</button
           ><button id="book">
@@ -73,6 +74,12 @@
             >Reports expire in 5 min. Follow signs. Only report when
             parked.</small
           >
+        </div>
+        <div id="lotFilters">
+          <label for="bayKind">Bay type</label
+          ><select id="bayKind">
+            <option value="">All bays</option>
+          </select>
         </div>
         <div id="lots"></div>
       </aside>

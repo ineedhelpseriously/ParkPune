@@ -1,6 +1,14 @@
 let garages = [],
   view = null,
   receipts = readReceipts();
+for (const type of kinds.slice(0, 6))
+  $("bayKind").add(
+    new Option(
+      type === "EV" ? "EV charging" : type === "Green" ? "Green vehicle" : type,
+      type,
+    ),
+  );
+$("bayKind").onchange = () => refreshLots();
 const pins = L.layerGroup().addTo(map);
 async function api(op, i, data) {
   const res = await fetch("/garages", {
@@ -20,6 +28,7 @@ async function api(op, i, data) {
 }
 function availableNow(b, g) {
   return (
+    (!$("bayKind").value || b.kind === $("bayKind").value) &&
     (live || b.mode !== "Walk-in") &&
     freeBay(
       b,
@@ -62,7 +71,7 @@ async function loadLots() {
     const next = await api(),
       changed = JSON.stringify(garages) !== JSON.stringify(next);
     garages = next;
-    if (changed || live) refreshLots();
+    if (changed || (live && next.some((g) => g.bookings.length))) refreshLots();
     if (view && modal.open && changed) openLot(view.i, view.f, view.selected);
   } catch {
     garages = [];
@@ -70,7 +79,7 @@ async function loadLots() {
     $("lots").textContent = "Paid parking unavailable";
   }
 }
-function openLot(i, f = 0, selected = null) {
+function openLot(i, f = -1, selected = null) {
   const g = garages[i],
     l = locationsData[i];
   if (!g) {
@@ -81,7 +90,14 @@ function openLot(i, f = 0, selected = null) {
     );
     return;
   }
-  if (!g.floors[f]) f = 0;
+  const counts = g.floors.map(
+    (floor) => floor.bays.filter((o) => availableNow(o, g)).length,
+  );
+  if (!g.floors[f])
+    f = Math.max(
+      0,
+      counts.findIndex((c) => c > 0),
+    );
   view = { i, f, selected };
   const floor = g.floors[f],
     b = floor.bays.find((b) => b.id === selected && availableNow(b, g));
@@ -89,11 +105,11 @@ function openLot(i, f = 0, selected = null) {
   const free = floor.bays.filter((o) => availableNow(o, g)).length;
   show(
     l.name,
-    `<p>Demo inventory · ₹${g.price}/hr · <a target=_blank href="https://www.openstreetmap.org/${l.src}">Mapped paid site ↗</a></p>
- <p>${live ? "Available now · Includes walk-ins" : $("day").value + " · " + time(+$("hour").value) + " IST · " + $("duration").value + " hr"} · ${free} free on this floor</p>
- <div class=row><button id=access>Entry &amp; exit ↗</button>${g.floors.map((_, n) => `<button class="${n === f ? "on" : ""}" onclick="openLot(${i},${n})">Floor ${n + 1}</button>`).join("")}</div>
+    `<p class="lotMeta">Demo · ₹${g.price}/hr · <a target=_blank href="https://www.openstreetmap.org/${l.src}">Map ↗</a></p>
+ ${live ? `<p>${free} free now on this floor · Includes walk-ins</p>` : ""}
+ <div class=row><button id=access>Entry &amp; exit ↗</button>${g.floors.map((_, n) => `<button class="${n === f ? "on" : ""}" onclick="openLot(${i},${n})" aria-label="Floor ${n + 1}, ${counts[n]} free"><span>F<span class=longFloor>loor </span>${n + 1}</span> <span class=bayCount>${counts[n]}</span></button>`).join("")}</div>
  <div class=scrollplan><div class=blueprint id=layout></div></div>
- <p>Gray bays unavailable · EV charging · Green for low-emission vehicles</p>
+ <p>Gray = unavailable or filtered out</p>
  <div class=row><b>${b ? "Bay " + b.num + " · " + b.kind + " · " + b.mode : ""}</b><button class="primary end" id=pay ${!live && !b ? "disabled" : ""}>${live ? "Choose booking time" : "Review · ₹" + g.price * $("duration").value + " demo"}</button></div>
  <small>Operating status and ownership unverified. No real booking or payment.</small><p id=err></p>`,
   );
@@ -125,6 +141,46 @@ function openLot(i, f = 0, selected = null) {
     pick.onchange = () => openLot(i, f, pick.value);
     $("pay").parentElement.querySelector("b").replaceWith(pick);
   }
+  const filters = document.createElement("div");
+  filters.className = "row bayTools";
+  const select = $("bayKind").cloneNode(true);
+  select.id = "lotType";
+  select.setAttribute("aria-label", "Bay type");
+  select.value = $("bayKind").value;
+  select.onchange = () => {
+    $("bayKind").value = select.value;
+    refreshLots();
+    openLot(i, -1, selected);
+  };
+  filters.append(select);
+  const quick = document.createElement("button");
+  quick.id = "nearEntry";
+  quick.textContent = free ? "Pick near entry" : "No matches";
+  quick.disabled = !free;
+  quick.onclick = () => {
+    const lane = laneOf(floor);
+    const distance = (o) =>
+      Math.hypot(
+        (lane?.reverse ? floor.w : 0) - o.x - size(o)[0] / 2,
+        (lane?.pos ?? 0) + 30 - o.y - size(o)[1] / 2,
+      );
+    const choice = floor.bays
+      .filter(
+        (o) => availableNow(o, g) && ($("bayKind").value || o.kind === "Car"),
+      )
+      .sort((a, b) => distance(a) - distance(b))[0];
+    if (!choice) {
+      $("err").textContent =
+        "No standard car bays here. Choose another bay type or floor.";
+      return;
+    }
+    openLot(i, f, choice.id);
+    document
+      .querySelector("#layout .selected")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+  filters.append(quick);
+  $("access").parentElement.after(filters);
   $("access").onclick = () => accessView(i, f, selected);
   drawUnits($("layout"), floor, (o) => !availableNow(o, g), selected);
   const ratio = Math.min(
@@ -171,20 +227,10 @@ function openLot(i, f = 0, selected = null) {
     const a = start(),
       finish = end(),
       price = g.price * +$("duration").value;
-    const range = (d) =>
-      new Date(d).toLocaleString("en-IN", {
-        timeZone: "Asia/Kolkata",
-        day: "numeric",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-      });
     view = null;
     show(
       "Review booking",
-      `<h3>${l.name}</h3><p>Floor ${f + 1} · Bay ${b.num} · ${b.kind} · ${b.mode}</p>
-      <p>${range(a)} – ${range(finish)} IST</p><p>₹${g.price}/hr × ${(finish - a) / 36e5} hr = <b>₹${price}</b></p>
-      <p>Demo only. No payment or real parking space is reserved.</p>
+      `${passHTML({ i, floor: f, num: b.num, kind: b.kind, a, end: finish, price })}<p>${b.mode} · ₹${g.price}/hr</p><p>Demo only. No payment or real parking space is reserved.</p>
       <div class=row><button id=editChoice>Change bay</button><button class="primary end" id=confirmBook>Confirm demo booking</button></div><p id=err role=alert></p>`,
     );
     $("editChoice").onclick = () => openLot(i, f, b.id);
@@ -213,8 +259,9 @@ function openLot(i, f = 0, selected = null) {
       modal.inert = true;
       try {
         const receipt = await api("book", i, request);
+        receipt.kind = b.kind;
         keepReceipt(receipt, pending);
-        tickets();
+        tickets(receipt.key);
         await loadLots();
       } catch (e) {
         if (e.status === 409 || e.status === 400) {
@@ -273,7 +320,7 @@ modal.addEventListener("cancel", (e) => {
   if (modal.inert) e.preventDefault();
 });
 modal.addEventListener("close", () => (view = null));
-function tickets() {
+function tickets(newKey) {
   view = null;
   receipts = readReceipts();
   const pending = Object.keys(localStorage)
@@ -283,16 +330,35 @@ function tickets() {
         `<button onclick="recoverBooking('${k.slice(8)}')">Check interrupted booking</button>`,
     )
     .join("");
+  updateNext();
+  const entries = receipts.map((t, n) => ({ t, n }));
+  const upcoming = entries
+    .filter(({ t }) => t.end > Date.now())
+    .sort((x, y) => x.t.a - y.t.a);
+  if (newKey)
+    upcoming.sort(
+      (x, y) => Number(y.t.key === newKey) - Number(x.t.key === newKey),
+    );
+  const past = entries
+    .filter(({ t }) => t.end <= Date.now())
+    .sort((x, y) => y.t.end - x.t.end);
+  const cards = (list) => list.map(({ t, n }) => passHTML(t, n)).join("");
   show(
-    "My bookings",
+    newKey ? "Demo booking confirmed" : "My bookings",
     pending +
-      receipts
-        .map(
-          (t, n) =>
-            `<div class=card><h3>${locationsData[t.i].name}</h3>Floor ${t.floor + 1} · Bay ${t.num} · ₹${t.price}<p>${new Date(t.a).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST · ${(t.end - t.a) / 3600000} hr · Demo</p>${t.end > Date.now() ? `<button onclick="cancelTicket(${n})">Cancel booking</button>` : "Completed"}</div>`,
-        )
-        .join("") || "<p>No demo bookings on this device.</p>",
+      (upcoming.length
+        ? cards(upcoming)
+        : "<p>No upcoming demo bookings on this device.</p>") +
+      (past.length
+        ? "<details><summary>Past bookings (" +
+          past.length +
+          ")</summary>" +
+          cards(past) +
+          "</details>"
+        : "") +
+      "<small>Device-only demo tickets. No actual parking or payment.</small>",
   );
+  modal.scrollTop = 0;
 }
 async function cancelTicket(n) {
   const t = receipts[n];
@@ -435,3 +501,184 @@ function accessView(i, f, selected) {
     .setContent("Parking")
     .addTo(m);
 }
+function localDate(value, options) {
+  return new Date(value).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    ...options,
+  });
+}
+const passDate = (v) =>
+  localDate(v, { day: "numeric", month: "short", year: "numeric" });
+const passTime = (v) =>
+  localDate(v, { hour: "numeric", minute: "2-digit", hour12: true });
+const passState = (t) =>
+  Date.now() < t.a ? "Upcoming" : Date.now() < t.end ? "Active" : "Completed";
+const timing = (t) => {
+  const mins = Math.ceil(
+    ((Date.now() < t.a ? t.a : t.end) - Date.now()) / 60000,
+  );
+  if (mins <= 0) return "Completed";
+  const duration =
+    mins >= 1440
+      ? Math.floor(mins / 1440) + "d " + Math.floor((mins % 1440) / 60) + "h"
+      : mins >= 60
+        ? Math.floor(mins / 60) + "h " + (mins % 60) + "m"
+        : mins + " min";
+  return (Date.now() < t.a ? "Starts in " : "Ends in ") + duration;
+};
+function updateNext() {
+  const t = readReceipts()
+    .filter((t) => t.end > Date.now())
+    .sort((a, b) => a.a - b.a)[0];
+  $("upcoming").hidden = !t;
+  if (t)
+    $("upcoming").innerHTML =
+      `<span class=nextIcon> P </span><span>${locationsData[t.i].name}<small>Floor ${t.floor + 1} · Bay ${t.num} · ${timing(t)}</small></span><span aria-hidden=true>↗</span>`;
+  document.querySelectorAll("[data-timer]").forEach((el) => {
+    const r = receipts[+el.dataset.timer];
+    if (r) el.textContent = timing(r);
+  });
+}
+function passHTML(t, n) {
+  const review = n === undefined;
+  const title = review ? "Review" : passState(t);
+  const kind = kinds.slice(0, 6).includes(t.kind) ? t.kind : "";
+  return `<article class="pass card">
+ <div class=stub><div class=passTop><span>ParkPune / DEMO</span><span ${review ? "" : "data-timer=" + n}>${review ? title : timing(t)}</span></div>
+ <h3>${locationsData[t.i].name}</h3>
+ <div class=passNumbers><div><small>FLOOR</small>${String(t.floor + 1).padStart(2, "0")}</div><span>→</span><div><small>BAY</small>${String(t.num).padStart(2, "0")}</div><div class=passPrice><small>${kind.toUpperCase()} · ${(t.end - t.a) / 3600000} HR</small>₹${t.price}</div></div></div>
+ <div class=passTimes>${[t.a, t.end].map((v, j) => `<div><small>${j ? "DEPARTURE" : "ARRIVAL"} · IST</small><b>${passTime(v)}</b>${passDate(v)}</div>`).join("")}</div>
+ ${
+   review
+     ? ""
+     : `<div class=passActions>
+ <button onclick="savePass(${n})"><i data-lucide="download"></i>Save ticket</button>
+ ${t.end > Date.now() ? `<button onclick="calendarPass(${n})"><i data-lucide="calendar-plus"></i>Calendar</button><button onclick="ticketAccess(${n})"><i data-lucide="route"></i>Entry & exit</button>` : ""}
+ <button onclick="again(${n})"><i data-lucide="repeat"></i>Book again</button></div>
+ ${t.end > Date.now() ? `<button class=cancelPass onclick="cancelTicket(${n})">Cancel booking</button>` : ""}`
+ }
+ </article>`;
+}
+function ticketAccess(n) {
+  const t = receipts[n];
+  accessView(t.i, t.floor, t.id);
+  $("returnPlan").textContent = "← My bookings";
+  $("returnPlan").onclick = () => {
+    closeAccess();
+    tickets();
+  };
+}
+function again(n) {
+  const t = receipts[n];
+  $("bayKind").value = kinds.slice(0, 6).includes(t.kind) ? t.kind : "";
+  $("duration").value = (t.end - t.a) / 3600000;
+  $("day").value = new Date(Date.now() + 19800000 + 3600000)
+    .toISOString()
+    .slice(0, 10);
+  $("hour").value = +new Date(Date.now() + 19800000 + 3600000)
+    .toISOString()
+    .slice(11, 13);
+  focusRoad(locationsData[t.i].road);
+  $("book").click();
+  openLot(t.i, t.floor, t.id);
+}
+function downloadPass(blob, name) {
+  const url = URL.createObjectURL(blob),
+    a = document.createElement("a");
+  a.href = url;
+  a.download = "ParkPune-" + name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+function calendarPass(n) {
+  const t = receipts[n],
+    iso = (v) =>
+      new Date(v)
+        .toISOString()
+        .replace(/[-:]/g, "")
+        .replace(/\.\d+Z/, "Z");
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//ParkPune//Demo//EN",
+    "BEGIN:VEVENT",
+    "UID:" +
+      t.a +
+      "-" +
+      t.i +
+      "-" +
+      t.floor +
+      "-" +
+      t.num +
+      "@parkpune.vercel.app",
+    "DTSTAMP:" + iso(Date.now()),
+    "DTSTART:" + iso(t.a),
+    "DTEND:" + iso(t.end),
+    "SUMMARY:ParkPune demo - Floor " + (t.floor + 1) + " / Bay " + t.num,
+    "LOCATION:" + locationsData[t.i].name + " - Pune",
+    "DESCRIPTION:Demo only. No real parking reservation.",
+    "BEGIN:VALARM",
+    "TRIGGER:-PT15M",
+    "ACTION:DISPLAY",
+    "DESCRIPTION:ParkPune demo starts in 15 minutes",
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR",
+    "",
+  ];
+  downloadPass(
+    new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" }),
+    t.a + ".ics",
+  );
+}
+function savePass(n) {
+  const t = receipts[n],
+    canvas = document.createElement("canvas");
+  canvas.width = 960;
+  canvas.height = 920;
+  const c = canvas.getContext("2d");
+  const text = (s, x, y, size, color = "#17201b", weight = 600) => {
+    c.fillStyle = color;
+    c.font = weight + " " + size + 'px "Segoe UI",sans-serif';
+    c.fillText(s, x, y, 846);
+  };
+  c.fillStyle = "#182320";
+  c.fillRect(0, 0, 960, 920);
+  c.fillStyle = "#c5f465";
+  c.fillRect(0, 0, 960, 476);
+  text("ParkPune     /     DEMO TICKET", 56, 80, 32);
+  text(locationsData[t.i].name, 56, 175, 52);
+  text("FLOOR", 56, 277, 26);
+  text("BAY", 480, 277, 26);
+  text(String(t.floor + 1).padStart(2, "0"), 48, 414, 135);
+  text(String(t.num).padStart(2, "0"), 472, 414, 135);
+  for (let x = 0; x < 960; x += 32) {
+    c.beginPath();
+    c.arc(x, 476, 6, 0, 7);
+    c.fillStyle = "#182320";
+    c.fill();
+  }
+  [t.a, t.end].forEach((v, j) => {
+    const x = j ? 480 : 56;
+    text(j ? "DEPARTURE · IST" : "ARRIVAL · IST", x, 566, 25, "#c5f465");
+    text(passTime(v), x, 635, 46, "white");
+    text(passDate(v), x, 683, 32, "white");
+  });
+  text(
+    (t.end - t.a) / 3600000 + " hr     /     ₹" + t.price + " simulated",
+    56,
+    785,
+    34,
+    "white",
+  );
+  text("Demo only. No real parking or payment.", 56, 859, 28, "#ccd6cf");
+  canvas.toBlob((blob) => downloadPass(blob, t.a + ".png"));
+}
+
+updateNext();
+setInterval(updateNext, 30000);
+window.addEventListener("storage", (e) => {
+  if (e.key === "receipts") updateNext();
+});
