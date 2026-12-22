@@ -1,0 +1,7 @@
+garages.local.json*
+.env*
+.vercel/
+node_modules/
+dist/
+check.cjs
+README.md

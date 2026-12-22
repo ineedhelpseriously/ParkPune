@@ -1,0 +1,87 @@
+const http = require("node:http"),
+  fs = require("node:fs"),
+  crypto = require("node:crypto");
+const reports = new Map(),
+  token = crypto.randomBytes(18).toString("hex");
+const files = [
+  "index.html",
+  "admin.html",
+  "admin.js",
+  "model.js",
+  "driver.js",
+  "studio.css",
+  "app.js",
+  "street.css",
+  "street.js",
+  "roads.js",
+  "node_modules/leaflet/dist/leaflet.js",
+  "node_modules/leaflet/dist/leaflet.css",
+  "node_modules/lucide/dist/umd/lucide.js",
+];
+function serve(req, res) {
+  const send = (code, body = "") => {
+    res.writeHead(code);
+    res.end(body);
+  };
+  res.setHeader("Cache-Control", "no-store");
+  const path = req.url.split("?")[0].slice(1) || "index.html";
+  if (files.includes(path) && req.method === "GET") {
+    res.setHeader(
+      "Content-Type",
+      { js: "text/javascript", css: "text/css", html: "text/html" }[
+        path.split(".").pop()
+      ] + "; charset=utf-8",
+    );
+    return send(200, fs.readFileSync(path));
+  }
+  if (path !== "reports" && path !== "garages") return send(404);
+  if (
+    req.socket.localAddress !== "127.0.0.1" &&
+    req.headers["x-room"] !== token
+  )
+    return send(403);
+  res.setHeader("Content-Type", "application/json");
+  if (path === "garages") return require("./garages.cjs")(req, send);
+  function snapshot() {
+    const now = Date.now();
+    for (const [id, item] of reports)
+      if (now - item.at >= 300000) reports.delete(id);
+    send(200, JSON.stringify({ now, reports: Object.fromEntries(reports) }));
+  }
+  if (req.method === "GET") return snapshot();
+  if (
+    req.method !== "POST" ||
+    req.headers["content-type"] !== "application/json" ||
+    !(+req.headers["content-length"] <= 256)
+  )
+    return send(400);
+  let buf = "";
+  req.on("data", (c) => (buf += c));
+  req.on("end", () => {
+    try {
+      const { id, state } = JSON.parse(buf);
+      if (
+        typeof id !== "string" ||
+        !/^(fc|jm)-[LR]-[0-7]$/.test(id) ||
+        ![0, 1, 2, null].includes(state)
+      )
+        return send(400);
+      if (state === null) reports.delete(id);
+      else reports.set(id, { state, at: Date.now() });
+      snapshot();
+    } catch {
+      send(400);
+    }
+  });
+}
+function listen(host) {
+  http
+    .createServer(serve)
+    .listen(4173, host, () =>
+      console.log(
+        "http://" + host + ":4173/" + (host === "127.0.0.1" ? "" : "#" + token),
+      ),
+    );
+}
+listen("127.0.0.1");
+if (process.argv[2]) listen(process.argv[2]);

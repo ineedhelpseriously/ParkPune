@@ -1,0 +1,27 @@
+{
+  "name": "parkpune",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node check.cjs",
+    "start": "node server.cjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ineedhelpseriously/ParkPune.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/ineedhelpseriously/ParkPune/issues"
+  },
+  "homepage": "https://github.com/ineedhelpseriously/ParkPune#readme",
+  "dependencies": {
+    "@playwright/test": "^1.66.1",
+    "@vercel/blob": "^3.0.1",
+    "leaflet": "^1.9.4",
+    "lucide": "^0.468.0"
+  }
+}

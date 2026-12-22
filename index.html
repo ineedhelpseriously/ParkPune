@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>ParkPune • Explore</title>
+  <script src="node_modules/lucide/dist/umd/lucide.js"></script>
+  <link rel="stylesheet" href="node_modules/leaflet/dist/leaflet.css" />
+  <script src="node_modules/leaflet/dist/leaflet.js"></script>
+
+  <link rel="stylesheet" href="studio.css" /><link
+    rel="stylesheet"
+    href="street.css"
+  />
+  <body class="driver">
+    <header>
+      <div class="row">
+        <b class="logo">P</b><strong>Park<span>Pune</span></strong>
+      </div>
+      <nav>
+        <button title="Explore" onclick="resetView()">
+          <i data-lucide="map"></i>Explore</button
+        ><button title="My bookings" onclick="tickets()">
+          <i data-lucide="ticket"></i>My bookings</button
+        ><button title="Garage studio" onclick="location.href = 'admin.html'">
+          <i data-lucide="panels-top-left"></i>Garage studio
+        </button>
+      </nav>
+      <button class="end" onclick="info()" title="Demo data">
+        <i data-lucide="info"></i>About
+      </button>
+      <button id="theme" title="Toggle color theme"></button>
+    </header>
+    <main>
+      <aside>
+        <div class="kicker">Pune / Shivajinagar</div>
+        <h1>Find parking</h1>
+        <div class="row modes">
+          <button id="live"><i data-lucide="radio"></i>Live now</button
+          ><button id="book">
+            <i data-lucide="calendar-days"></i>Book ahead
+          </button>
+        </div>
+        <div id="planning" hidden>
+          <label for="day">Parking date</label>
+          <div class="row">
+            <button id="prev" aria-label="Previous day">‹</button
+            ><input type="date" id="day" aria-label="Parking date" /><button
+              id="nextDay"
+              aria-label="Next day"
+            >
+              ›
+            </button>
+          </div>
+          <div class="row">
+            <div style="flex: 1.4">
+              <label for="hour">Arrival · IST</label
+              ><select id="hour" aria-label="Arrival"></select>
+            </div>
+            <div style="flex: 1">
+              <label for="duration">Stay</label
+              ><select id="duration" aria-label="Duration"></select>
+            </div>
+          </div>
+          <div id="summary"></div>
+        </div>
+        <div id="feed">
+          <div id="status"></div>
+          <div id="recent"></div>
+          <button id="report" class="primary">
+            <i data-lucide="plus"></i>Report parking</button
+          ><small
+            >Reports expire in 5 min. Follow signs. Only report when
+            parked.</small
+          >
+        </div>
+        <div id="lots"></div>
+      </aside>
+      <div id="scene">
+        <div id="map"></div>
+        <div class="switch">
+          <button id="home"><i data-lucide="scan"></i>Overview</button
+          ><button id="fc">FC Road</button><button id="jm">JM Road</button>
+        </div>
+        <div id="legend" class="row"></div>
+      </div>
+    </main>
+    <dialog id="modal"></dialog>
+    <script src="roads.js"></script>
+    <script src="app.js?v=3"></script>
+    <script src="model.js"></script>
+    <script src="street.js"></script>
+    <script src="driver.js"></script>
+  </body>
+</html>

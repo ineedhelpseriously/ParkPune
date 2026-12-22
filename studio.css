@@ -1,0 +1,438 @@
+.studio * {
+  box-sizing: border-box;
+}
+.studio {
+  margin: 0;
+  background: #f1f4fa;
+  color: #152741;
+  font:
+    14px "Segoe UI",
+    sans-serif;
+}
+.studio header,
+.studio .bar,
+.studio .pair {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.studio header {
+  padding: 14px 22px;
+  background: #11243e;
+  color: white;
+  flex-wrap: wrap;
+}
+.studio header a {
+  color: #bdd4ff;
+  text-decoration: none;
+}
+.studio strong {
+  font-size: 20px;
+  margin-right: auto;
+}
+.studio strong span {
+  color: #a5bbd9;
+  font-weight: 400;
+}
+.studio main {
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr) 236px;
+  height: calc(100dvh - 70px);
+}
+.studio aside {
+  padding: 18px;
+  background: white;
+  overflow: auto;
+}
+.studio section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.studio button,
+.studio input,
+.studio select {
+  font: inherit;
+  font-weight: 600;
+  border: 1px solid #d7deea;
+  background: white;
+  padding: 10px;
+  border-radius: 9px;
+  color: #243850;
+  min-width: 0;
+}
+.studio button {
+  cursor: pointer;
+}
+.studio button:hover {
+  box-shadow: 0 0 0 2px #6398fa;
+}
+.studio button:disabled {
+  opacity: 0.45;
+}
+.studio aside :is(input, select, button) {
+  width: 100%;
+  margin: 4px 0;
+}
+.studio h3 {
+  font-size: 16px;
+  margin: 16px 0 10px;
+}
+.studio h3:first-child {
+  margin-top: 0;
+}
+.studio label {
+  font-size: 13px;
+  color: #52657c;
+  display: block;
+  margin-top: 8px;
+}
+.studio p,
+.studio #stats {
+  color: #536980;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.studio #save,
+.studio #insert,
+.studio button.chosen {
+  background: #245deb;
+  color: white;
+  border-color: #245deb;
+}
+.studio .bar,
+.studio #notice {
+  padding: 14px 18px;
+  background: #fafbfe;
+  border: 1px solid #e2e8f2;
+}
+.studio .bar b {
+  margin-right: auto;
+}
+#canvas {
+  overflow: auto;
+  flex: 1;
+  background: radial-gradient(#c5cfdf 1px, transparent 1px) 0 0/16px 16px;
+}
+#pad {
+  margin: 36px auto;
+  position: relative;
+}
+.blueprint {
+  position: relative;
+  transform-origin: top left;
+  background-color: white;
+  background-image:
+    linear-gradient(#eff3f7 1px, transparent 1px),
+    linear-gradient(90deg, #eff3f7 1px, transparent 1px);
+  background-size: 10px 10px;
+  box-shadow: 0 8px 30px #1533591f;
+  outline: 2px solid #83acf8;
+}
+.blueprint button.unit {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 6px;
+  border: 1.5px solid currentColor;
+  background: #e3edff;
+  color: #235ec6;
+  padding: 0;
+  font: 600 12px "Segoe UI";
+  touch-action: none;
+  overflow: hidden;
+  line-height: 1.1;
+}
+.studio .unit {
+  cursor: grab;
+}
+.blueprint .unit small {
+  font-size: 10px;
+  color: inherit;
+}
+.blueprint .unit.EV,
+.blueprint .unit.Green {
+  background: #d2f6e7;
+  color: #057652;
+}
+.blueprint .unit.Bike,
+.blueprint .unit.SUV {
+  background: #fff3d6;
+  color: #9b5b02;
+}
+.blueprint .unit.Accessible {
+  background: #efe7ff;
+  color: #7040ba;
+}
+.blueprint .unit.object {
+  background: #344861;
+  color: white;
+}
+.blueprint .unit.taken {
+  background: #e4e9f0;
+  color: #758293;
+}
+.blueprint .unit.selected {
+  outline: 3px solid #2264ff;
+  outline-offset: 2px;
+}
+#handle {
+  position: absolute;
+  bottom: -9px;
+  right: -9px;
+  background: #2862ef;
+  width: 20px;
+  height: 20px;
+  border: 3px solid white;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+#lots {
+  margin: 16px 0;
+}
+#lots button {
+  margin: 6px 0;
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+#lots small {
+  display: block;
+}
+.gpin {
+  font: 700 12px "Segoe UI";
+  background: #14356c;
+  color: white;
+  border: 2px solid white;
+  box-shadow: 0 2px 7px #14253c55;
+  border-radius: 10px;
+  white-space: nowrap;
+  text-align: center;
+  padding: 7px 0;
+}
+#modal:has(.blueprint) {
+  width: min(920px, 96vw);
+}
+.scrollplan {
+  overflow: auto;
+  max-height: 52vh;
+  padding: 12px;
+  background: #f0f4fa;
+}
+@media (max-width: 900px) {
+  .studio main {
+    grid-template-columns: 165px minmax(0, 1fr) 185px;
+  }
+  .studio aside {
+    padding: 9px;
+  }
+}
+@media (max-width: 700px) {
+  .studio main {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  .studio section {
+    height: 480px;
+    order: -1;
+  }
+  .studio .bar {
+    flex-wrap: wrap;
+  }
+}
+:root {
+  --bg: #f4f5f1;
+  --panel: #fff;
+  --shade: #eef0ed;
+  --rule: #dce0db;
+  --text: #19211f;
+  --muted: #606e68;
+  --lime: #c5f465;
+  --accent: #426714;
+  --line: #b3bdb8;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111517;
+  --panel: #191e20;
+  --shade: #252b2c;
+  --rule: #343b3c;
+  --text: #f1f4ee;
+  --muted: #adb7b4;
+  --accent: #c5f465;
+  --line: #626d69;
+}
+#theme {
+  padding: 8px;
+  display: grid;
+  place-items: center;
+}
+#theme svg {
+  width: 18px;
+  height: 18px;
+}
+.studio {
+  background: var(--bg);
+  color: var(--text);
+}
+.studio header {
+  background: #111617;
+  border-bottom: 1px solid #384041;
+}
+.studio strong span,
+.studio header a {
+  color: #c4cec9;
+}
+.studio aside,
+.studio .bar,
+.studio #notice {
+  background: var(--panel);
+  border-color: var(--rule);
+}
+.studio #notice {
+  font-size: 13px;
+  color: var(--accent);
+}
+.studio button,
+.studio select,
+.studio input {
+  background: var(--shade);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  color: var(--text);
+}
+.studio #save,
+.studio #insert,
+.studio button.chosen {
+  background: var(--lime);
+  border-color: transparent;
+  color: #101917;
+}
+.studio button:hover {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.studio label,
+.studio p,
+.studio #stats {
+  color: var(--muted);
+}
+.studio h3 {
+  font-size: 12px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  margin-top: 24px;
+}
+.studio #canvas {
+  background: radial-gradient(var(--rule) 1px, transparent 1px) 0 0/14px 14px;
+}
+.studio #handle {
+  background: var(--lime);
+  border-color: #1d2927;
+}
+.studio .blueprint {
+  outline-color: var(--accent);
+}
+[data-theme="dark"] .blueprint {
+  background-color: #1c2225;
+  background-image:
+    linear-gradient(#252c2f 1px, transparent 1px),
+    linear-gradient(90deg, #252c2f 1px, transparent 1px);
+}
+[data-theme="dark"] .blueprint .unit {
+  background: #233747;
+  color: #95c8f9;
+}
+[data-theme="dark"] .blueprint .unit.EV,
+[data-theme="dark"] .blueprint .unit.Green {
+  background: #183f32;
+  color: #77ecb0;
+}
+[data-theme="dark"] .blueprint .unit.Accessible {
+  background: #36304d;
+  color: #c1adff;
+}
+[data-theme="dark"] .blueprint .unit.SUV,
+[data-theme="dark"] .blueprint .unit.Bike {
+  background: #473b28;
+  color: #ffd98a;
+}
+[data-theme="dark"] .blueprint .unit.taken {
+  background: #303639;
+  color: #889492;
+}
+[data-theme="dark"] .blueprint .unit.object {
+  color: #dedfdb;
+  background: #434b4d;
+}
+.blueprint .unit.selected {
+  outline-color: var(--accent);
+}
+.studio .unit {
+  box-shadow: none;
+}
+.driveway {
+  position: absolute;
+  inset-inline: 0;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  background: #242f38;
+  color: white;
+  box-sizing: border-box;
+  border-block: 3px solid #84959a;
+  pointer-events: none;
+  container-type: inline-size;
+  font:
+    700 14px/1 "Segoe UI",
+    sans-serif;
+}
+.driveway.reverse {
+  flex-direction: row-reverse;
+}
+.driveway > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-evenly;
+  flex: 1;
+  height: 100%;
+  font-size: 28px;
+}
+.driveway .inbound {
+  background: #16443b;
+  color: #83f4c7;
+}
+.driveway .outbound {
+  background: #3d3456;
+  color: #d8bfff;
+}
+.driveway em {
+  font-size: 14px;
+  font-style: normal;
+  letter-spacing: 0.5px;
+}
+.driveway span {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  width: 11%;
+  color: #102224;
+  font-size: min(14px, 4cqw);
+  background: #89efc6;
+}
+.driveway .out {
+  background: #d8bfff;
+}
+@container (max-width:310px) {
+  .driveway em {
+    display: none;
+  }
+  .driveway > div {
+    font-size: 16px;
+    gap: 1px;
+  }
+}

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Garage studio · ParkPune</title
+  ><link rel="stylesheet" href="studio.css" />
+  <body class="studio">
+    <header>
+      <button id="theme" title="Toggle color theme"></button
+      ><a href="./" id="back">← Driver map</a
+      ><strong>ParkPune <span>/ Garage studio</span></strong
+      ><select id="site" aria-label="Facility"></select
+      ><button id="undo">Undo</button><button id="save">Publish layout</button>
+    </header>
+    <main>
+      <aside>
+        <h3>Floors</h3>
+        <div id="floors"></div>
+        <button id="add">＋ Add floor</button
+        ><button id="remove">Remove floor</button>
+        <h3>Frame · px</h3>
+        <div class="pair">
+          <label
+            >Width<input
+              type="number"
+              id="w"
+              step="10"
+              min="120"
+              max="20000" /></label
+          ><label
+            >Height<input type="number" id="h" step="10" min="120" max="20000"
+          /></label>
+        </div>
+        <label
+          >Hourly rate · ₹<input type="number" min="0" max="10000" id="price"
+        /></label>
+        <h3>Access roads</h3>
+        <label
+          >Traffic direction<select id="flow">
+            <option value="forward">Left → Right</option>
+            <option value="reverse">Right → Left</option>
+          </select></label
+        >
+        <label
+          >Road position · px<input id="laneY" type="number" min="0" step="10"
+        /></label>
+        <button id="autoLane">Find open aisle</button>
+        <h3>Inventory</h3>
+        <div id="stats"></div>
+        <p>Demo facility. Published changes appear on the driver map.</p>
+      </aside>
+      <section>
+        <div class="bar">
+          <b id="title"></b><button id="minus">−</button><span id="scale"></span
+          ><button id="plus">＋</button><button id="fit">Fit</button>
+        </div>
+        <div id="canvas">
+          <div id="pad"><div id="frame" class="blueprint"></div></div>
+        </div>
+        <div id="notice" role="status">
+          Drag to move bays. Keep the entry and exit aisle clear.
+        </div>
+      </section>
+      <aside>
+        <h3>Insert</h3>
+        <label>Bay or object<select id="kind"></select></label
+        ><label>Parking mode<select id="mode"></select></label
+        ><label
+          >Quantity<input type="number" min="1" value="1" id="qty" /></label
+        ><button id="insert">＋ Add to floor</button>
+        <h3 id="selection">Selection</h3>
+        <div id="props"></div>
+        <p>
+          Green bays are for low-emission vehicles. EV bays include charging.
+          Walk-in bays count toward current availability only.
+        </p>
+      </aside>
+    </main>
+    <script src="node_modules/lucide/dist/umd/lucide.js"></script>
+    <script src="model.js"></script>
+    <script src="admin.js"></script>
+  </body>
+</html>

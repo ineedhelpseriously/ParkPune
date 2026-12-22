@@ -1,0 +1,5 @@
+node_modules/
+garages.local.json*
+.vercel
+.env*
+dist/
