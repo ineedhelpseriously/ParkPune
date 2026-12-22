@@ -32,7 +32,10 @@ function info() {
 function resetView() {
   overview = true;
   map.fitBounds([...roadData.fc, ...roadData.jm], {
-    padding: [35, 65],
+    padding:
+      window.innerWidth <= 940
+        ? [Math.min(90, window.innerWidth * 0.24), 175]
+        : [75, 65],
     animate: false,
   });
   render();
@@ -40,7 +43,7 @@ function resetView() {
 function focusRoad(k) {
   road = k;
   overview = false;
-  map.setView(positions[k + "-L-3"], 17, { animate: false });
+  map.setView(positions[k + "-L-3"], 16.5, { animate: false });
   render();
 }
 const allowed = (k) =>

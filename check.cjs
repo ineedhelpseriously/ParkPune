@@ -34,7 +34,7 @@ const { chromium } = require("playwright");
       await click("#access");
       assert.equal(await p.locator(".routeArrow").count(), 4);
       await click("#returnPlan");
-      await click("dialog button");
+      await p.waitForSelector("#desk .driveway");
     }
     await click("#book");
     for (const id of ["fc", "jm"]) {
@@ -55,7 +55,7 @@ const { chromium } = require("playwright");
     assert.ok(await p.inputValue("#pickBay"));
     await click("#pay");
     await click("#confirmBook");
-    await p.waitForSelector(".card");
+    await p.waitForSelector(".passActions");
     const t = await p.evaluate(() => JSON.parse(localStorage.receipts)[0]);
     assert.ok(await p.isVisible("#upcoming"));
     for (const [label, suffix] of [
@@ -75,7 +75,7 @@ const { chromium } = require("playwright");
     await click("#returnPlan");
     await click(".passActions button:last-child");
     await p.waitForSelector("#layout");
-    await click("dialog button[aria-label=Close]");
+    await p.waitForSelector("dialog", { state: "hidden" });
     await click("#upcoming");
     console.log(
       "Ticket export, calendar, filters, access and rebooking verified",
@@ -144,15 +144,15 @@ const { chromium } = require("playwright");
     await viewer.reload();
     assert.equal(
       await viewer.locator("html").getAttribute("data-theme"),
-      "light",
+      "dark",
     );
+    await viewer.locator("#lots button").nth(1).click();
     await click("#save");
     await p.waitForFunction(() =>
       document.querySelector("#notice").innerText.includes("Published"),
     );
     await viewer.waitForFunction(
-      () =>
-        document.querySelector("#lots button").innerText.includes("3 floors"),
+      () => document.querySelectorAll("#desk .floorNav .bayCount").length === 3,
       null,
       { timeout: 6500 },
     );

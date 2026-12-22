@@ -733,3 +733,758 @@ details summary {
     padding: 1px 3px;
   }
 }
+/* ParkPune hub — Stitch FLUX */
+:root:not([data-theme="dark"]) {
+  --bg: #f8fafc;
+  --panel: white;
+  --text: #0f172a;
+  --shade: #f1f5f9;
+  --rule: #d7e0ed;
+  --line: #cbd5e1;
+  --accent: #1d4ed8;
+  --lime: #bad6ff;
+  --muted: #475569;
+  --mint: #dcfce7;
+  --forest: #15803d;
+  --select: #dbeafe;
+}
+:root[data-theme="dark"] {
+  --mint: #113c30;
+  --forest: #80e4a9;
+  --select: #203769;
+  --accent: #91b4ff;
+  --lime: #b7d4ff;
+}
+.driver {
+  --blue: #1d4ed8;
+  --mono: "Space Mono", monospace;
+  font:
+    14px/1.4 Commissioner,
+    "Segoe UI",
+    sans-serif;
+}
+.driver :is(h1, h2, h3, strong, .lotOpen) {
+  font-family: "Space Grotesk", "Segoe UI", sans-serif;
+  letter-spacing: -0.45px;
+}
+.driver button,
+.driver select,
+.driver input {
+  border-radius: 20px;
+}
+.driver button.on,
+.driver button.primary,
+.driver .switch .active,
+#chips .on {
+  background: var(--blue);
+  color: white;
+  box-shadow: none;
+  border-color: transparent;
+}
+.driver .primary:hover,
+.driver button.on:hover {
+  background: #173ea9;
+}
+.driver header {
+  padding: 0 max(3%, calc(50% - 616px));
+  height: 74px;
+  gap: 10px;
+}
+.driver .logo {
+  border-radius: 14px;
+  background: var(--blue);
+  color: white;
+  width: 42px;
+  height: 42px;
+}
+.driver strong {
+  font-size: 20px;
+  line-height: 1.1;
+}
+#openCount {
+  font: 11px var(--mono);
+  white-space: nowrap;
+  color: var(--muted);
+}
+#openCount:before,
+.gpin i {
+  display: inline-block;
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: #16a34a;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+#chips {
+  display: flex;
+  gap: 7px;
+  margin: auto;
+}
+#chips button,
+.driver nav button,
+.floorNav button,
+.bayTools button,
+.bayTools select,
+.driver .switch button,
+.timeTools > * {
+  background: var(--shade);
+  font-size: 13px;
+  padding: 8px 13px;
+  color: var(--text);
+  border: 1px solid var(--rule);
+  white-space: nowrap;
+}
+#chips svg {
+  color: var(--forest);
+}
+#chips .on svg {
+  color: white;
+}
+.driver nav {
+  margin: 0;
+  height: auto;
+  gap: 6px;
+}
+.driver nav button:first-child {
+  display: none;
+}
+.driver header .end {
+  margin-left: 0;
+  font-size: 0;
+  padding: 7px;
+  gap: 0;
+}
+.driver main {
+  max-width: 1280px;
+  margin: auto;
+  height: auto;
+  padding: 26px 24px 50px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 24px;
+  align-items: start;
+}
+.driver aside {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: visible;
+  gap: 14px;
+}
+.driver #scene,
+.driver #desk,
+.driver #lots button,
+.driver #feed,
+.driver #planning {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  box-shadow: 0 2px 4px #1e3a8a08;
+  border-radius: 22px;
+}
+.driver #scene {
+  height: clamp(310px, 40vh, 400px);
+  overflow: hidden;
+  order: -5;
+}
+.driver #map .leaflet-tile-pane {
+  filter: saturate(0.37) contrast(0.82) brightness(1.12);
+}
+[data-theme="dark"] .driver #map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) saturate(0.35) brightness(1.55)
+    contrast(0.83);
+}
+.driver .switch {
+  top: 11px;
+  left: 10px;
+  border-radius: 22px;
+  padding: 3px;
+}
+.driver .switch button {
+  font-size: 11px;
+  padding: 7px 10px;
+  background: transparent;
+  border: none;
+}
+.driver .switch .active {
+  background: var(--blue);
+  color: white;
+}
+.driver .leaflet-control-zoom {
+  margin: 10px !important;
+}
+.driver #legend {
+  bottom: 21px;
+  gap: 10px;
+  font-size: 11px;
+  border-radius: 20px;
+  padding: 8px 14px;
+}
+.driver #legend span {
+  gap: 5px;
+}
+.driver #legend i {
+  width: 11px;
+}
+.driver .gpin {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.gpin span {
+  display: block;
+  width: 100%;
+  font: 700 13px/30px var(--mono);
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--rule);
+  border-radius: 30px;
+  box-shadow: 0 3px 10px #10245530;
+}
+.gpin .picked {
+  background: var(--blue);
+  color: white;
+  border-color: #fff;
+}
+.gpin .picked i {
+  background: white;
+}
+.driver #lots {
+  order: -4;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 9px;
+}
+.driver #lots button {
+  grid-template-columns: 1fr auto;
+  border-radius: 16px;
+  padding: 12px 15px;
+  font-size: 17px;
+  color: var(--text);
+}
+.driver #lots button:hover,
+#chips button:not(.on):hover {
+  border-color: var(--accent);
+}
+.driver #lots .picked {
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+.driver #lots small {
+  font:
+    13px Commissioner,
+    sans-serif;
+  letter-spacing: 0;
+  margin-top: 4px;
+}
+.rate,
+#desk em,
+.floorScreen em,
+#lots em,
+.bayCount {
+  font: 600 12px var(--mono);
+  letter-spacing: 0;
+}
+#desk em,
+.floorScreen em,
+#lots em {
+  display: inline-block;
+  border-radius: 20px;
+  background: var(--mint);
+  color: var(--forest);
+  padding: 4px 8px;
+  vertical-align: middle;
+}
+.driver #lots .rate {
+  font-size: 14px;
+}
+.driver #desk {
+  padding: 22px;
+  min-width: 0;
+}
+#desk h2,
+.floorScreen h2 {
+  font-size: clamp(20px, 2vw, 28px);
+  margin: 0 0 3px;
+}
+.driver #desk > .row,
+.driver .floorScreen > .row {
+  flex-wrap: wrap;
+  margin: 11px 0;
+}
+.driver #desk .timeTools > * {
+  min-width: 0;
+  flex: 1;
+}
+.driver .floorNav #access {
+  margin-right: auto;
+}
+.driver .bayTools select {
+  flex: 1;
+  max-width: 200px;
+}
+.driver .bayTools #nearEntry {
+  margin-left: auto;
+  color: var(--accent);
+}
+.driver .scrollplan {
+  border: 1px solid var(--rule);
+  border-radius: 15px;
+  background: var(--panel);
+  margin: 14px 0 10px;
+  padding: 12px;
+}
+.driver .blueprint {
+  outline: 0;
+  box-shadow: none;
+  margin: auto;
+  background-size: 20px 20px;
+}
+.driver .blueprint .unit {
+  border-radius: 10px;
+  font: 700 15px var(--mono);
+}
+.driver .blueprint .unit small {
+  font:
+    600 12px Commissioner,
+    sans-serif;
+}
+:root:not([data-theme="dark"]) .driver .unit:not(.object):not(.taken) {
+  background: white;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+:root:not([data-theme="dark"]) .driver .unit:is(.EV, .Green):not(.taken) {
+  background: #dcfce7;
+  border-color: #86d4a4;
+  color: #14532d;
+}
+:root:not([data-theme="dark"]) .driver .unit.Accessible:not(.taken) {
+  background: #dbeafe;
+  color: #1e3a8a;
+  border-color: #91baff;
+}
+:root:not([data-theme="dark"]) .driver .unit.taken {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #64748b;
+}
+.driver .blueprint .unit.selected:not(.taken) {
+  background: var(--blue) !important;
+  color: white !important;
+  border-color: var(--blue) !important;
+  outline: none;
+  box-shadow: 0 4px 10px #1d4ed833;
+}
+.driver .driveway {
+  border: 0;
+  height: 42px;
+  margin-top: 9px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.driver .driveway .inbound {
+  background: #0f172a;
+  color: white;
+}
+.driver .driveway .outbound {
+  background: #475569;
+  color: white;
+}
+.driver .driveway .entry {
+  background: #15803d;
+  color: white;
+}
+.driver .driveway .out {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+.driver .driveway div {
+  font-size: 20px;
+}
+.driver .driveway div em {
+  font:
+    600 13px Commissioner,
+    sans-serif;
+  background: none !important;
+  color: white !important;
+}
+.chooseTime {
+  margin: 16px 0 10px;
+  padding: 16px;
+  background: var(--shade);
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+}
+.chooseTime h3 {
+  font-size: 19px;
+}
+.timing {
+  display: flex;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  padding: 4px;
+}
+.timing button {
+  flex: 1;
+  background: none;
+  border: none;
+  font-size: 13px;
+  padding: 8px;
+}
+.timing span {
+  font-family: var(--mono);
+}
+.driver .payRow {
+  margin: 12px 0 0;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.driver .payRow b {
+  display: none;
+}
+.driver .payRow button {
+  flex: 1;
+  white-space: nowrap;
+}
+.driver #feed,
+.driver #planning {
+  padding: 16px;
+}
+.driver .modes,
+.driver #lotFilters {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.driver .modes {
+  padding: 4px;
+  border-radius: 30px;
+}
+.driver #summary {
+  margin: 4px 0;
+}
+.driver #planning > div.row,
+.driver #planning > label,
+.driver #lotFilters {
+  display: none;
+}
+#mobileLot {
+  display: none;
+}
+@media (min-width: 941px) and (max-width: 1150px) {
+  .driver nav button {
+    font-size: 0;
+    gap: 0;
+  }
+  #chips button {
+    padding: 8px;
+  }
+  .driver main {
+    padding: 18px;
+    gap: 16px;
+  }
+  .driver #desk {
+    padding: 15px;
+  }
+}
+@media (max-width: 940px) {
+  .driver main {
+    display: block;
+    padding: 0;
+  }
+  .driver #desk {
+    display: none;
+  }
+  .driver header {
+    position: absolute;
+    z-index: 4;
+    left: 12px;
+    right: 12px;
+    top: 12px;
+    padding: 0 12px;
+    height: 64px;
+    border: 1px solid var(--rule);
+    border-radius: 22px;
+    box-shadow: 0 3px 8px #10245514;
+    gap: 2px;
+  }
+  .driver header .row {
+    gap: 7px;
+    margin-right: auto;
+  }
+  .driver .logo {
+    width: 33px;
+    height: 33px;
+    border-radius: 11px;
+    font-size: 20px;
+  }
+  .driver strong {
+    font-size: 17px;
+  }
+  #openCount {
+    font-size: 9px;
+  }
+  .driver header nav button,
+  .driver header .end,
+  .driver header #theme {
+    padding: 7px;
+    gap: 0;
+    font-size: 0;
+    background: var(--shade);
+    border: 0;
+  }
+  .driver nav {
+    gap: 3px;
+  }
+  .driver header .end {
+    margin: 0 1px;
+  }
+  #chips {
+    position: absolute;
+    top: 73px;
+    left: 0;
+    right: 0;
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  #chips button {
+    padding: 8px 12px;
+    box-shadow: 0 1px 3px #10245510;
+    background: var(--panel);
+  }
+  .driver aside {
+    padding: 0 12px 32px;
+    gap: 12px;
+  }
+  .driver #scene {
+    height: max(560px, calc(100dvh - 80px));
+    margin: 0 -12px;
+    border: 0;
+    border-radius: 0;
+    order: -6;
+  }
+  .driver .switch {
+    top: 132px;
+    left: 12px;
+  }
+  .driver .leaflet-control-zoom {
+    margin-top: 132px !important;
+  }
+  .driver #legend {
+    bottom: 120px;
+  }
+  .driver #map .leaflet-control-attribution {
+    margin-bottom: 101px;
+    font-size: 9px;
+  }
+  #mobileLot {
+    order: -5;
+    display: block;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    padding: 14px;
+    position: relative;
+    z-index: 1;
+    border-radius: 22px;
+    margin-top: -108px;
+    box-shadow: 0 6px 18px #0b24501c;
+  }
+  .mobileHeading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    text-align: center;
+  }
+  .mobileHeading h3 {
+    margin: 0;
+    font-size: 17px;
+  }
+  .mobileHeading button {
+    font-size: 22px;
+    padding: 0;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+  }
+  #mobileLot .row button {
+    flex: 1;
+    padding: 11px 5px;
+  }
+  .driver .modes {
+    order: -4;
+  }
+  .driver #upcoming {
+    order: -3;
+    margin: 0;
+  }
+  .driver #lots {
+    order: -2;
+  }
+  .driver #planning > div.row {
+    display: flex;
+  }
+  .driver #planning > label {
+    display: block;
+  }
+  .driver dialog.floorScreen {
+    position: fixed;
+    inset: 0;
+    padding: 16px;
+    margin: 0;
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    background: var(--bg);
+    border: 0;
+    border-radius: 0;
+  }
+  .driver .floorScreen[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .driver .floorScreen > * {
+    flex-shrink: 0;
+  }
+  .driver .floorScreen button[aria-label="Close"] {
+    position: absolute;
+    top: 17px;
+    left: 12px;
+    width: 36px;
+    height: 36px;
+    font-size: 0;
+  }
+  .driver .floorScreen button[aria-label="Close"]:after {
+    content: "←";
+    font-size: 20px;
+  }
+  .driver .floorScreen h2,
+  .driver .floorScreen .lotMeta {
+    padding-left: 42px;
+  }
+  .driver .floorScreen h2 {
+    font-size: 18px;
+  }
+  .driver .floorScreen .scrollplan {
+    margin: auto 0 10px;
+    max-height: 42dvh;
+    flex-shrink: 1;
+    min-height: 185px;
+  }
+  .driver .floorScreen .chooseTime {
+    margin: auto -16px -2px;
+    border-radius: 22px 22px 0 0;
+    background: var(--panel);
+  }
+  .driver .floorScreen .timing {
+    border: none;
+    padding: 0;
+    gap: 7px;
+  }
+  .driver .floorScreen .timing button {
+    display: grid;
+    gap: 2px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+  }
+  .driver .floorScreen .timing button.on {
+    background: var(--select);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .driver .floorScreen .payRow button {
+    flex-basis: 100%;
+    padding: 12px !important;
+    font-size: 15px !important;
+  }
+  .driver .floorScreen > small {
+    background: var(--panel);
+    margin: 0 -16px;
+    padding: 0 16px 12px;
+  }
+  .driver .floorScreen > p {
+    font-size: 12px;
+  }
+  .driver .floorScreen #choiceError:empty {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .driver header .end {
+    display: none;
+  }
+  .driver .floorNav {
+    gap: 4px;
+  }
+  .driver .floorNav button {
+    padding: 6px !important;
+  }
+}
+
+.driver #planning > div.row:first-of-type {
+  display: flex;
+}
+.driver #planning > label {
+  display: block;
+}
+.driver #planning label {
+  margin-top: 0;
+}
+@media (max-width: 430px) {
+  #chips {
+    gap: 4px;
+  }
+  #chips button {
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  #chips button svg {
+    width: 14px;
+  }
+}
+.bayLegend span {
+  display: none;
+}
+.floorScreen .bayLegend {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.floorScreen .bayLegend span {
+  display: inline;
+  font-weight: 600;
+  color: var(--accent);
+}
+.driver .floorScreen > p {
+  margin-bottom: 5px;
+}
+.driver .floorScreen .chooseTime {
+  margin-top: auto;
+}
+.driver #desk .lotMeta {
+  margin-bottom: 4px;
+}
+@media (max-width: 360px) {
+  #chips button {
+    padding: 8px 7px;
+    font-size: 11px;
+  }
+  .driver #legend {
+    gap: 6px;
+    padding: 8px;
+  }
+  .driver .switch button {
+    padding: 6px;
+  }
+  .driver .floorScreen h2 {
+    font-size: 15px;
+  }
+}

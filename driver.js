@@ -8,7 +8,10 @@ for (const type of kinds.slice(0, 6))
       type,
     ),
   );
-$("bayKind").onchange = () => refreshLots();
+$("bayKind").onchange = () => {
+  choice = $("bayKind").value === "EV" ? "ev" : "all";
+  refreshLots();
+};
 const pins = L.layerGroup().addTo(map);
 async function api(op, i, data) {
   const res = await fetch("/garages", {
@@ -28,6 +31,7 @@ async function api(op, i, data) {
 }
 function availableNow(b, g) {
   return (
+    (choice !== "walk" || b.mode === "Walk-in") &&
     (!$("bayKind").value || b.kind === $("bayKind").value) &&
     (live || b.mode !== "Walk-in") &&
     freeBay(
@@ -38,45 +42,174 @@ function availableNow(b, g) {
     )
   );
 }
+const compact = matchMedia("(max-width: 940px)");
+let activeSite = 2,
+  choice = "all",
+  siteList = [],
+  lastFloor = null;
+const siteNames = ["FC Road Underground", "FC Road North", "JM Road Surface"];
+const matches = (i) =>
+  (overview || locationsData[i].road === road) &&
+  (choice !== "covered" || i !== 2);
+function chooseFilter(value) {
+  choice = value;
+  $("bayKind").value = value === "ev" ? "EV" : "";
+  if (value === "walk") live = true;
+  overview = true;
+  lastFloor = null;
+  resetView();
+}
+$("chips").onclick = (e) => {
+  const button = e.target.closest("[data-choice]");
+  if (button) chooseFilter(button.dataset.choice);
+};
+function highlight() {
+  document.querySelectorAll("[data-choice]").forEach((el) => {
+    el.classList.toggle("on", el.dataset.choice === choice);
+    el.setAttribute("aria-pressed", el.dataset.choice === choice);
+  });
+  document
+    .querySelectorAll("[data-site]")
+    .forEach((el) =>
+      el.classList.toggle("picked", +el.dataset.site === activeSite),
+    );
+}
+function selectSite(i) {
+  activeSite = i;
+  highlight();
+  mobileSummary();
+  if (!compact.matches) openLot(i);
+}
+function stepSite(step) {
+  const n = siteList.indexOf(activeSite);
+  selectSite(siteList[(n + step + siteList.length) % siteList.length]);
+}
+function mobileSummary() {
+  const g = garages[activeSite];
+  if (!g || !siteList.length) {
+    $("mobileLot").innerHTML = "<p>No sites found.</p>";
+    return;
+  }
+  const free = g.floors
+    .flatMap((f) => f.bays)
+    .filter((b) => availableNow(b, g)).length;
+  $("mobileLot").innerHTML =
+    `<div class="mobileHeading"><button aria-label="Previous garage" onclick="stepSite(-1)">‹</button><div><h3>${siteNames[activeSite]}</h3><small>${free} ${live ? "open" : "bookable"} · ₹${g.price}/hr · Demo</small></div><button aria-label="Next garage" onclick="stepSite(1)">›</button></div><div class=row><button onclick="openLot(activeSite)">View bays</button><button class=primary onclick="startBooking()">Book spot · ₹${g.price}/hr</button></div>`;
+}
+function startBooking() {
+  if (choice === "walk") choice = "all";
+  live = false;
+  render();
+  openLot(activeSite);
+}
 function refreshLots() {
+  if (!garages.length) return;
+  if (!live && choice === "walk") choice = "all";
+  siteList = [2, 0, 1].filter(matches);
+  if (!siteList.length) {
+    choice = "all";
+    siteList = [2, 0, 1].filter(matches);
+  }
+  if (!siteList.includes(activeSite)) activeSite = siteList[0];
   pins.clearLayers();
-  $("lots").innerHTML =
-    "<b>Paid parking</b><small>Mapped sites · Demo inventory</small>";
-  garages.forEach((g, i) => {
-    const l = locationsData[i],
+  $("lots").innerHTML = "";
+  let total = 0;
+  for (const i of siteList) {
+    const g = garages[i],
+      l = locationsData[i],
       free = g.floors
         .flatMap((f) => f.bays)
         .filter((b) => availableNow(b, g)).length;
-    if (overview || l.road === road)
-      $("lots").insertAdjacentHTML(
-        "beforeend",
-        `<button onclick="openLot(${i})"><span class=sign>P</span><span>${l.name}<small>₹${g.price}/hr · ${g.floors.length} floor${g.floors.length === 1 ? "" : "s"}</small></span><span class=capacity>${free}<small>${live ? "free now" : "bookable"}</small></span></button>`,
-      );
-    const west = i !== 1;
+    total += free;
+    const info = [
+      i === 2 ? "Surface" : "Covered",
+      g.floors.some((f) => f.bays.some((b) => b.kind === "EV"))
+        ? "EV charging"
+        : "",
+      g.floors.some((f) => f.bays.some((b) => b.mode === "Walk-in"))
+        ? "Walk-ins"
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    $("lots").insertAdjacentHTML(
+      "beforeend",
+      `<button class="lotOpen" data-site="${i}" onclick="openLot(${i})"><span>${siteNames[i]} <em>${free} free</em><small>${info}</small></span><span class=rate>₹${g.price}/hr</span></button>`,
+    );
     L.marker([l.lat, l.lng], {
       title: l.name + " · Demo",
       icon: L.divIcon({
         className: "gpin",
-        iconSize: [78, 32],
-        iconAnchor: [west ? 83 : -5, 16],
-        html: "P · " + free + " free",
+        iconSize: [76, 32],
+        iconAnchor: [i === 1 ? -5 : 79, 16],
+        html:
+          '<span data-site="' +
+          i +
+          '"><i></i>' +
+          (free ? "₹" + g.price + "/hr" : "Full") +
+          "</span>",
       }),
     })
-      .on("click", () => openLot(i))
+      .on("click", () => selectSite(i))
       .addTo(pins);
-  });
+  }
+  $("openCount").textContent =
+    total + " BAYS " + (live ? "OPEN" : "BOOKABLE") + " · PUNE";
+  highlight();
+  mobileSummary();
+  if (!compact.matches && !modal.open) {
+    const prev = lastFloor?.i === activeSite ? lastFloor : null;
+    openLot(activeSite, prev?.f, prev?.selected);
+  }
 }
+function presentFloor(title, content) {
+  if (compact.matches) {
+    show(title, content);
+    modal.classList.add("floorScreen");
+  } else {
+    if (modal.open) modal.close();
+    $("desk").innerHTML = "<h2>" + title + "</h2>" + content;
+  }
+}
+compact.addEventListener("change", () => {
+  if (modal.classList.contains("floorScreen")) {
+    modal.close();
+    modal.innerHTML = "";
+  }
+  $("desk").replaceChildren();
+  refreshLots();
+  map.invalidateSize();
+});
+modal.addEventListener("close", () => {
+  modal.classList.remove("floorScreen");
+  if (!compact.matches && garages.length) refreshLots();
+});
 async function loadLots() {
   try {
     const next = await api(),
       changed = JSON.stringify(garages) !== JSON.stringify(next);
     garages = next;
-    if (changed || (live && next.some((g) => g.bookings.length))) refreshLots();
-    if (view && modal.open && changed) openLot(view.i, view.f, view.selected);
+    if (
+      changed ||
+      (live &&
+        next.some((g) =>
+          g.bookings.some(
+            (t) =>
+              Math.abs(Date.now() - t.a) < 4000 ||
+              Math.abs(Date.now() - t.end) < 4000,
+          ),
+        ))
+    )
+      refreshLots();
+    if (view && compact.matches && modal.open && changed)
+      openLot(view.i, view.f, view.selected);
   } catch {
     garages = [];
     pins.clearLayers();
     $("lots").textContent = "Paid parking unavailable";
+    $("desk").textContent = "Reconnect to load garages.";
+    $("mobileLot").textContent = "Parking information unavailable";
+    $("openCount").textContent = "OFFLINE";
   }
 }
 function openLot(i, f = -1, selected = null) {
@@ -98,20 +231,32 @@ function openLot(i, f = -1, selected = null) {
       0,
       counts.findIndex((c) => c > 0),
     );
+  activeSite = i;
+  highlight();
+  mobileSummary();
+  if (selected === null)
+    selected =
+      g.floors[f].bays.find(
+        (o) => availableNow(o, g) && (!live || o.mode !== "Walk-in"),
+      )?.id ?? null;
   view = { i, f, selected };
+  lastFloor = view;
   const floor = g.floors[f],
     b = floor.bays.find((b) => b.id === selected && availableNow(b, g));
   if (!b) selected = null;
+  lastFloor.selected = selected;
   const free = floor.bays.filter((o) => availableNow(o, g)).length;
-  show(
-    l.name,
-    `<p class="lotMeta">Demo · ₹${g.price}/hr · <a target=_blank href="https://www.openstreetmap.org/${l.src}">Map ↗</a></p>
+  presentFloor(
+    `<span>${siteNames[i]}</span> <em>${free} free</em>`,
+    `<p class="lotMeta">Demo inventory · ₹${g.price}/hr · <a target=_blank href="https://www.openstreetmap.org/${l.src}">Map ↗</a></p>
  ${live ? `<p>${free} free now on this floor · Includes walk-ins</p>` : ""}
- <div class=row><button id=access>Entry &amp; exit ↗</button>${g.floors.map((_, n) => `<button class="${n === f ? "on" : ""}" onclick="openLot(${i},${n})" aria-label="Floor ${n + 1}, ${counts[n]} free"><span>F<span class=longFloor>loor </span>${n + 1}</span> <span class=bayCount>${counts[n]}</span></button>`).join("")}</div>
+ <div class="row floorNav"><button id=access>Entry &amp; exit ↗</button>${g.floors.map((_, n) => `<button class="${n === f ? "on" : ""}" onclick="openLot(${i},${n})" aria-label="Floor ${n + 1}, ${counts[n]} free"><span>F<span class=longFloor>loor </span>${n + 1}</span> <span class=bayCount>${counts[n]}</span></button>`).join("")}</div>
  <div class=scrollplan><div class=blueprint id=layout></div></div>
- <p>Gray = unavailable or filtered out</p>
- <div class=row><b>${b ? "Bay " + b.num + " · " + b.kind + " · " + b.mode : ""}</b><button class="primary end" id=pay ${!live && !b ? "disabled" : ""}>${live ? "Choose booking time" : "Review · ₹" + g.price * $("duration").value + " demo"}</button></div>
- <small>Operating status and ownership unverified. No real booking or payment.</small><p id=err></p>`,
+ <p class="bayLegend">Gray = unavailable or filtered out<span>Swipe →</span></p>
+ <section class=chooseTime><h3>${b ? "Bay #" + b.num + " · " + b.kind : "Choose a bay"} <em>Floor ${f + 1}</em></h3>
+ <div class=timing>${[1, 2, 4].map((d) => `<button class="${d === +$("duration").value ? "on" : ""}" onclick="$('duration').value=${d};render();openLot(${i},${f},lastFloor.selected)">${d} hr <span>₹${g.price * d}</span></button>`).join("")}</div>
+ <div class="row payRow"><b>${b ? "Bay " + b.num + " · " + b.kind + " · " + b.mode : ""}</b><button class="primary end" id=pay ${!live && !b ? "disabled" : ""}>${live ? "Choose booking time" : "Review · ₹" + g.price * $("duration").value + " demo"}</button></div>
+ </section><small>Operating status and ownership unverified. No real booking or payment.</small><p id=choiceError></p>`,
   );
   if (!live) {
     const tools = document.createElement("div");
@@ -149,6 +294,7 @@ function openLot(i, f = -1, selected = null) {
   select.value = $("bayKind").value;
   select.onchange = () => {
     $("bayKind").value = select.value;
+    choice = select.value === "EV" ? "ev" : "all";
     refreshLots();
     openLot(i, -1, selected);
   };
@@ -170,7 +316,7 @@ function openLot(i, f = -1, selected = null) {
       )
       .sort((a, b) => distance(a) - distance(b))[0];
     if (!choice) {
-      $("err").textContent =
+      $("choiceError").textContent =
         "No standard car bays here. Choose another bay type or floor.";
       return;
     }
@@ -182,22 +328,44 @@ function openLot(i, f = -1, selected = null) {
   filters.append(quick);
   $("access").parentElement.after(filters);
   $("access").onclick = () => accessView(i, f, selected);
-  drawUnits($("layout"), floor, (o) => !availableNow(o, g), selected);
-  const ratio = Math.min(
-    1,
-    ($("layout").parentElement.clientWidth - 26) / floor.w,
-  );
-  if (ratio < 1) {
+  const standard =
+    floor.h === 420 &&
+    floor.w === 680 &&
+    laneOf(floor)?.pos === 180 &&
+    floor.bays.every((o) => !o.turn && [50, 290].includes(o.y));
+  const diagram = standard
+    ? {
+        ...floor,
+        h: 240,
+        lane: { ...laneOf(floor), pos: 90 },
+        bays: floor.bays.map((o) => ({ ...o, y: o.y === 50 ? 10 : 150 })),
+      }
+    : floor;
+  drawUnits($("layout"), diagram, (o) => !availableNow(o, g), selected);
+  const ratio = compact.matches
+    ? 1
+    : Math.min(1, ($("layout").parentElement.clientWidth - 26) / floor.w);
+  if (ratio < 1 || compact.matches) {
     const fit = document.createElement("button");
-    fit.textContent = "Enlarge";
-    $("layout").style.zoom = Math.max(0.35, ratio);
+    fit.textContent = compact.matches ? "Fit" : "Enlarge";
+    const fitted = Math.max(
+      0.35,
+      Math.min(1, ($("layout").parentElement.clientWidth - 26) / floor.w),
+    );
+    $("layout").style.zoom = compact.matches ? 1 : fitted;
     fit.onclick = () => {
       const large = fit.textContent === "Enlarge";
-      $("layout").style.zoom = large ? 1 : Math.max(0.35, ratio);
+      $("layout").style.zoom = large ? 1 : fitted;
       fit.textContent = large ? "Fit" : "Enlarge";
     };
     $("access").parentElement.append(fit);
   }
+  const selectedUnit = $("layout").querySelector(".selected");
+  if (selectedUnit && compact.matches)
+    $("layout").parentElement.scrollLeft = Math.max(
+      0,
+      selectedUnit.offsetLeft - $("layout").parentElement.clientWidth / 2,
+    );
   $("layout")
     .querySelectorAll("button")
     .forEach((el, n) => {
@@ -214,6 +382,7 @@ function openLot(i, f = -1, selected = null) {
     });
   $("pay").onclick = async () => {
     if (live) {
+      if (choice === "walk") choice = "all";
       focusRoad(l.road);
       $("book").click();
       openLot(i, f, selected);
@@ -221,7 +390,8 @@ function openLot(i, f = -1, selected = null) {
       return;
     }
     if (!b || start() <= Date.now()) {
-      $("err").textContent = "Choose a future time and select a free bay.";
+      $("choiceError").textContent =
+        "Choose a future time and select a free bay.";
       return;
     }
     const a = start(),
@@ -570,6 +740,7 @@ function ticketAccess(n) {
 }
 function again(n) {
   const t = receipts[n];
+  choice = "all";
   $("bayKind").value = kinds.slice(0, 6).includes(t.kind) ? t.kind : "";
   $("duration").value = (t.end - t.a) / 3600000;
   $("day").value = new Date(Date.now() + 19800000 + 3600000)

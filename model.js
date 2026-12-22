@@ -146,7 +146,7 @@ if (typeof document !== "undefined") {
     localStorage.theme = theme;
     applyTheme(theme);
   };
-  applyTheme(localStorage.theme || "dark");
+  applyTheme(localStorage.theme || "light");
   window.addEventListener("storage", (e) => {
     if (e.key === "theme") applyTheme(e.newValue);
   });

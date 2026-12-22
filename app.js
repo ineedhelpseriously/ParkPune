@@ -33,6 +33,7 @@ function guardTime() {
 }
 const modal = $("modal");
 function show(title, html) {
+  modal.classList.remove("floorScreen");
   modal.innerHTML =
     '<button style="float:right" aria-label=Close onclick="modal.close()">×</button><h2>' +
     title +
