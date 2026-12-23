@@ -60,6 +60,7 @@ async function operations(op = "list", fields = {}) {
 function toolsMenu() {
   const items = [
     ["map", "Pune map", "enterCity()"],
+    ["warehouse", "Garage booking", "modal.close();showPilot()"],
     ["map-pinned", "PMC issue map", "community('pmc')"],
     ["map-pin", "Near me", "locateUser()"],
     ["car", "My car", "myCar()"],

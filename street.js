@@ -254,6 +254,7 @@ async function sync(data) {
         Math.floor(stamp / 60000) !== Math.floor(result.now / 60000);
       online = true;
       reports = result.reports;
+      window.curbHistory = result.history || {};
       window.cityRefresh?.();
       stamp = result.now;
       if (live && changed) render();

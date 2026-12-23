@@ -1,7 +1,7 @@
 const http = require("node:http"),
   fs = require("node:fs"),
   crypto = require("node:crypto");
-const reports = new Map(),
+const reports = {},
   token = crypto.randomBytes(18).toString("hex");
 const assets = require("./assets.cjs");
 const files = assets.files.concat(
@@ -47,10 +47,10 @@ function serve(req, res) {
     return require("./services.cjs").serveLocal(req, send, path);
   if (path === "garages") return require("./garages.cjs")(req, send);
   function snapshot() {
-    const now = Date.now();
-    for (const [id, item] of reports)
-      if (now - item.at >= 300000) reports.delete(id);
-    send(200, JSON.stringify({ now, reports: Object.fromEntries(reports) }));
+    send(
+      200,
+      JSON.stringify(require("./curb-data.cjs").snapshot(reports, Date.now())),
+    );
   }
   if (req.method === "GET") return snapshot();
   if (
@@ -64,15 +64,8 @@ function serve(req, res) {
   req.on("end", () => {
     try {
       const { id, state } = JSON.parse(buf);
-      if (
-        typeof id !== "string" ||
-        (!/^(fc|jm)-[LR]-[0-7]$/.test(id) &&
-          !require("./pune-spots.json").some((x) => x.id === id)) ||
-        ![0, 1, 2, null].includes(state)
-      )
+      if (!require("./curb-data.cjs").update(reports, id, state, Date.now()))
         return send(400);
-      if (state === null) reports.delete(id);
-      else reports.set(id, { state, at: Date.now() });
       snapshot();
     } catch {
       send(400);

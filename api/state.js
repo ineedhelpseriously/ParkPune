@@ -50,21 +50,13 @@ module.exports = async (req, res) => {
       }
     }
     if (reports) {
-      const now = Date.now();
-      for (const id in db) if (now - db[id].at >= 300000) delete db[id];
+      const curbs = require("../curb-data.cjs"),
+        now = Date.now();
       if (req.method === "GET")
-        return send(200, JSON.stringify({ now, reports: db }));
+        return send(200, JSON.stringify(curbs.snapshot(db, now)));
       const { id, state } = req.body || {};
-      if (
-        typeof id !== "string" ||
-        (!/^(fc|jm)-[LR]-[0-7]$/.test(id) &&
-          !require("../pune-spots.json").some((x) => x.id === id)) ||
-        ![0, 1, 2, null].includes(state)
-      )
-        return send(400);
-      if (state === null) delete db[id];
-      else db[id] = { state, at: now };
-      return await store(db, { now, reports: db });
+      if (!curbs.update(db, id, state, now)) return send(400);
+      return await store(db, curbs.snapshot(db, now));
     }
     require("../listing.cjs").appendLots(
       db,

@@ -1,0 +1,178 @@
+.curbHeading,
+.curbLegend,
+.hourControls,
+.roadButtons,
+.quickAreas {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.curbHeading,
+.curbLegend {
+  justify-content: space-between;
+}
+.curbHeading strong {
+  font:
+    700 21px "Space Grotesk",
+    sans-serif;
+}
+#cityPanel .hourControls button,
+#cityPanel .roadButtons button,
+#cityPanel .quickAreas button,
+#cityPanel .curbIntro button {
+  font-size: 13px;
+  padding: 9px 13px;
+}
+.hourControls select {
+  min-width: 0;
+  flex: 1;
+  font-size: 14px;
+  border-radius: 12px;
+  background: var(--shade);
+  color: var(--text);
+  padding: 10px;
+  border: 1px solid var(--rule);
+}
+.curbLegend {
+  font:
+    500 13px Commissioner,
+    sans-serif;
+  padding: 3px;
+}
+.curbLegend i,
+.roadLabel:before {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 5px;
+  background: var(--level);
+  content: "";
+}
+.curbIntro {
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--shade);
+  font-size: 15px;
+}
+.curbIntro p,
+.roadHelp {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.curbIntro b {
+  font-size: 16px;
+}
+.curbIntro small {
+  margin: 5px 0;
+}
+.roadButtons {
+  margin-top: 9px;
+}
+.roadButtons a {
+  font-size: 21px;
+  margin-left: auto;
+  color: var(--accent);
+  padding: 0 9px;
+}
+.quickAreas {
+  flex-wrap: wrap;
+}
+#roadList {
+  overflow: auto;
+  flex: 1;
+}
+#roadList h3 {
+  margin: 12px 0;
+  font-size: 16px;
+}
+#cityPanel .curbRow {
+  justify-content: space-between;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--rule);
+  width: 100%;
+  text-align: left;
+  padding: 12px 4px;
+  white-space: normal;
+}
+#cityPanel .curbRow:hover,
+#cityPanel .quickAreas button:hover {
+  background: var(--shade);
+}
+#cityPanel .roadLabel {
+  white-space: nowrap;
+  font:
+    600 13px Commissioner,
+    sans-serif;
+}
+.roadHelp summary {
+  cursor: pointer;
+}
+#cityPanel .curbIntro > button {
+  background: var(--accent);
+  color: white;
+}
+#cityPanel:has(#hourlyCurb) {
+  overflow: auto;
+}
+#cityPanel:has(#hourlyCurb) > * {
+  flex-shrink: 0;
+}
+@media (max-width: 940px) {
+  .city #cityPanel:has(#hourlyCurb) {
+    height: 245px;
+    max-height: 40dvh;
+  }
+  #cityPanel .curbHeading strong {
+    font-size: 17px;
+  }
+  #cityPanel .curbHeading b {
+    font-size: 14px;
+  }
+  #cityPanel .curbIntro {
+    padding: 10px 12px;
+  }
+  #cityPanel .curbIntro p {
+    font-size: 13px;
+    margin: 4px 0;
+  }
+  #cityPanel .hourControls button,
+  #cityPanel .roadButtons button,
+  #cityPanel .curbIntro button {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  .curbLegend {
+    font-size: 12px;
+    padding: 0;
+  }
+  .hourControls select {
+    padding: 7px 5px;
+    font-size: 13px;
+  }
+  #roadList {
+    flex: none;
+  }
+  #roadList:empty {
+    display: none;
+  }
+  .roadButtons {
+    margin-top: 5px;
+  }
+}
+@media (max-width: 370px) {
+  #cityDrive button {
+    font-size: 11px;
+    padding: 7px;
+  }
+  .curbLegend i {
+    width: 6px;
+    height: 6px;
+    margin-right: 3px;
+  }
+  .curbLegend {
+    font-size: 11px;
+  }
+}

@@ -21,6 +21,7 @@
     href="booking.css"
   /><link rel="stylesheet" href="hub.css" />
   <link rel="stylesheet" href="city.css" />
+  <link rel="stylesheet" href="roadside.css" />
   <body class="driver city">
     <div id="cityTop">
       <button class="cityLogo" onclick="enterCity()"><b>P</b>ParkPune</button
@@ -101,7 +102,8 @@
           <div id="cityDrive">
             <button id="follow" onclick="toggleDrive()">
               <i data-lucide="navigation"></i>Drive mode</button
-            ><button onclick="showPilot()">FC &amp; JM · Book</button
+            ><button id="mapLayer" onclick="toggleRoadside()">
+              Parking lots</button
             ><button onclick="enterCity()" title="Recenter Pune">
               <i data-lucide="scan"></i>
             </button>
@@ -181,6 +183,8 @@
     <script src="hub.js"></script>
     <script src="booking.js"></script>
     <script src="auth.js"></script>
+    <script src="curb-point.js"></script>
+    <script src="roadside.js"></script>
     <script src="city.js"></script>
     <script src="community.js"></script>
   </body>

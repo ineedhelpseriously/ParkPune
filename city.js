@@ -8,6 +8,7 @@ let destinations = [],
   cityNote = "",
   cityLoaded = false;
 function cityIssue() {
+  if (roadside) return curbIssue();
   const nearest = puneSpots
     .filter(cityMatches)
     .sort(
@@ -38,6 +39,7 @@ function stopDrive() {
 function exitCity() {
   if (!window.cityMode) return;
   window.cityMode = false;
+  streetInk.clearLayers();
   stopDrive();
   document.body.classList.remove("city");
   cityPins.clearLayers();
@@ -55,6 +57,10 @@ function showPilot() {
   window.scrollTo(0, 0);
 }
 function enterCity() {
+  roadside = true;
+  selectedCurb = null;
+  cityPins.clearLayers();
+  $("mapLayer").textContent = "Parking lots";
   if (modal.open) modal.close();
   live = true;
   overview = true;
@@ -75,6 +81,8 @@ function enterCity() {
   cityRefresh();
 }
 function toggleDrive() {
+  selectedCurb = null;
+  roadHour = null;
   if (driving !== null) {
     stopDrive();
     cityNote = "Following paused";
@@ -107,7 +115,9 @@ function toggleDrive() {
         "GPS ±" +
         Math.round(coords.accuracy) +
         " m · Use controls only when stopped";
-      map.setView(me, Math.max(15, map.getZoom()), { animate: false });
+      map.setView(me, Math.max(roadside ? 17 : 15, map.getZoom()), {
+        animate: false,
+      });
       cityRefresh();
     },
     () => {
@@ -134,13 +144,22 @@ function findArea(i) {
   cityFocus = null;
   cityFilter = "";
   cityNote = "";
-  map.setView(destinations[i], 15, { animate: false });
+  selectedCurb = null;
+  map.setView(destinations[i], roadside ? 17 : 15, { animate: false });
+  cityRefresh();
+}
+function findStreet(i) {
+  modal.close();
+  stopDrive();
+  selectedCurb = null;
+  cityNote = "";
+  map.setView(streetNames[i], 17, { animate: false });
   cityRefresh();
 }
 function citySearch() {
   openHub(
     "Search Pune",
-    '<input id=term type=search placeholder="Neighbourhood, station, mall or parking" aria-label="Search Pune"><p>Choose a destination to see parking nearby.</p><div id=matchesList></div>',
+    '<input id=term type=search placeholder="Neighbourhood, street or landmark" aria-label="Search Pune"><p>Choose a destination to see parking nearby.</p><div id=matchesList></div>',
   );
   $("term").oninput = () => {
     const q = $("term").value.trim().toLowerCase().replaceAll(" ", "");
@@ -150,11 +169,17 @@ function citySearch() {
         fn: "findArea(" + i + ")",
         label: "Area",
       })),
-      ...puneSpots.map((p) => ({
-        ...p,
-        fn: "selectCity('" + p.id + "')",
-        label: "Parking",
-      })),
+      ...(roadside
+        ? streetNames.map((p, i) => ({
+            ...p,
+            fn: "findStreet(" + i + ")",
+            label: "Street",
+          }))
+        : puneSpots.map((p) => ({
+            ...p,
+            fn: "selectCity('" + p.id + "')",
+            label: "Parking",
+          }))),
     ];
     const key = (p) =>
       [p.name, p.area || ""].join("").toLowerCase().replaceAll(" ", "");
@@ -242,6 +267,7 @@ function cityMarkers(points) {
 }
 function cityRefresh() {
   if (!window.cityMode) return;
+  if (roadside) return roadRefresh();
   const origin = cityFocus && me ? me : map.getCenter();
   const points = puneSpots
     .filter(cityMatches)
@@ -349,7 +375,7 @@ function cityRefresh() {
   panel.querySelector(".cityList").scrollTop = scroll;
 }
 function cityCheck(id) {
-  const p = citySpot(id);
+  const p = citySpot(id) || curbById(id);
   openHub(
     "Update availability",
     "<h3>" +
@@ -364,6 +390,10 @@ function cityCheck(id) {
     btn.onclick = async () => {
       for (const b of modal.querySelectorAll("[data-level]")) b.disabled = true;
       if (await sync({ id, state: Number(btn.dataset.level) })) {
+        if (roadside) {
+          roadHour = null;
+          selectedCurb = id;
+        }
         modal.close();
         cityRefresh();
       } else {
@@ -375,6 +405,7 @@ function cityCheck(id) {
 map.on("dragstart", () => {
   if (window.cityMode) {
     stopDrive();
+    selectedCurb = null;
     cityFocus = null;
     cityNote = "";
   }
@@ -382,6 +413,7 @@ map.on("dragstart", () => {
 map.on("moveend", cityRefresh);
 addEventListener("park-auth", () => window.communityReset?.());
 enterCity();
+roadStart();
 Promise.all(
   ["pune-spots", "pune-places"].map((name) =>
     fetch("/" + name + ".json").then((r) => r.json()),
