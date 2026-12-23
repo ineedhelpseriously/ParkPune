@@ -396,7 +396,7 @@
     const spots = window.puneSpots || [];
     const selected =
       spots.find((x) => x.id === context.city) ||
-      window.curbById?.(context.city);
+      window.parkingRules?.lookup(context.city);
     if (context.city && !selected)
       return note(
         "Reload the city map, then select the parking location again.",

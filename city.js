@@ -166,6 +166,18 @@ function citySearch() {
   $("term").oninput = () => {
     const q = $("term").value.trim().toLowerCase().replaceAll(" ", "");
     const rows = [
+      ...(roadside
+        ? parkingRules.sections
+            .filter((p) =>
+              parkingRules.active(p.id, roadDate || parkingRules.today()),
+            )
+            .filter((p, i, a) => a.findIndex((x) => x.name === p.name) === i)
+            .map((p) => ({
+              ...p,
+              fn: "modal.close();openCurb('" + p.id + "')",
+              label: "Roadside",
+            }))
+        : []),
       ...destinations.map((p, i) => ({
         ...p,
         fn: "findArea(" + i + ")",
@@ -191,6 +203,7 @@ function citySearch() {
         .sort(
           (a, b) =>
             key(a).indexOf(q) - key(b).indexOf(q) ||
+            Number(b.label === "Roadside") - Number(a.label === "Roadside") ||
             a.name.localeCompare(b.name),
         )
         .slice(0, 35)

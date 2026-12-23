@@ -240,3 +240,49 @@
 .leaflet-tooltip-top.curbTag:before {
   border-top-color: #142859;
 }
+.curbCluster span {
+  width: 33px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 2px solid white;
+  background: #2456c2;
+  color: white;
+  border-radius: 13px;
+  box-shadow: 0 2px 6px #17255436;
+  font:
+    700 14px Commissioner,
+    sans-serif;
+}
+#cityPanel .guideLink {
+  padding: 5px 10px;
+  font-size: 13px;
+  color: var(--accent);
+}
+#cityPanel .curbIntro > button {
+  white-space: normal;
+}
+.curbIntro a,
+.guideItem a,
+.hubContent a {
+  color: var(--accent);
+}
+.guideItem {
+  border: 1px solid var(--rule);
+  background: var(--shade);
+  padding: 14px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+}
+.surveyRow {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px;
+  border-bottom: 1px solid var(--rule);
+}
+@media (max-width: 940px) {
+  .city #cityPanel:has(#hourlyCurb) {
+    height: 327px;
+    max-height: 48dvh;
+  }
+}

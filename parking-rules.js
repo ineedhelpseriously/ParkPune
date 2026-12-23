@@ -171,6 +171,12 @@
       ],
     },
   ];
+  // No P1/P2 label means the schedule needs checking, never blanket permission.
+  const mapped =
+    typeof module === "undefined"
+      ? window.mappedParking
+      : require("./mapped-parking.js");
+  sections.push(...mapped);
   const ids = new Map(sections.map((p) => [p.id, p]));
   const today = (ms = Date.now()) =>
     new Date(ms + 19800000).toISOString().slice(0, 10);
@@ -183,7 +189,12 @@
   }
   function active(id, date = today()) {
     const zone = ids.get(id);
-    return !!zone && zone.rule === rule(date);
+    const parity = rule(date);
+    return (
+      !!zone &&
+      !!parity &&
+      (zone.rule ? zone.rule === parity : mapped.includes(zone))
+    );
   }
   function offStreet(p) {
     return (
