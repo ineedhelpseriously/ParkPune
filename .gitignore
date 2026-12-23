@@ -3,3 +3,4 @@ garages.local.json*
 .vercel
 .env*
 dist/
+*.local.json*

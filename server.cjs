@@ -3,21 +3,14 @@ const http = require("node:http"),
   crypto = require("node:crypto");
 const reports = new Map(),
   token = crypto.randomBytes(18).toString("hex");
-const files = [
-  "index.html",
-  "admin.html",
-  "admin.js",
-  "model.js",
-  "driver.js",
-  "studio.css",
-  "app.js",
-  "street.css",
-  "street.js",
-  "roads.js",
-  "node_modules/leaflet/dist/leaflet.js",
-  "node_modules/leaflet/dist/leaflet.css",
-  "node_modules/lucide/dist/umd/lucide.js",
-];
+const assets = require("./assets.cjs");
+const files = assets.files.concat(
+  assets.vendor.map((v) => "node_modules/" + v),
+);
+const generated = {
+  "qr.js": assets.vendorPath("qr.js"),
+  "jsQR.js": assets.vendorPath("jsQR.js"),
+};
 function serve(req, res) {
   const send = (code, body = "") => {
     res.writeHead(code);
@@ -25,7 +18,11 @@ function serve(req, res) {
   };
   res.setHeader("Cache-Control", "no-store");
   const path = req.url.split("?")[0].slice(1) || "index.html";
-  if (files.includes(path) && req.method === "GET") {
+  if (Object.hasOwn(generated, path)) {
+    res.setHeader("Content-Type", "text/javascript");
+    return send(200, generated[path]);
+  }
+  if (files.includes(path) && fs.existsSync(path) && req.method === "GET") {
     res.setHeader(
       "Content-Type",
       { js: "text/javascript", css: "text/css", html: "text/html" }[
@@ -34,13 +31,16 @@ function serve(req, res) {
     );
     return send(200, fs.readFileSync(path));
   }
-  if (path !== "reports" && path !== "garages") return send(404);
+  if (!["reports", "garages", "operations", "community"].includes(path))
+    return send(404);
   if (
     req.socket.localAddress !== "127.0.0.1" &&
     req.headers["x-room"] !== token
   )
     return send(403);
   res.setHeader("Content-Type", "application/json");
+  if (["operations", "community"].includes(path))
+    return require("./services.cjs").serveLocal(req, send, path);
   if (path === "garages") return require("./garages.cjs")(req, send);
   function snapshot() {
     const now = Date.now();

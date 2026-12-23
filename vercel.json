@@ -13,6 +13,14 @@
     {
       "source": "/garages",
       "destination": "/api/state?kind=garages"
+    },
+    {
+      "source": "/community",
+      "destination": "/api/services?kind=community"
+    },
+    {
+      "source": "/operations",
+      "destination": "/api/services?kind=operations"
     }
   ]
 }

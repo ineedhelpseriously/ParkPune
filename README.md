@@ -67,3 +67,19 @@ The live site uses private Vercel Blob storage for reports and garage data. Prod
 Filter paid parking by bay type to update map counts, floor counts and available choices together. Pick near entry selects the nearest matching free bay on the chosen floor, measured from the floor diagram's entry point. With All bays selected, the shortcut looks for a standard car bay.
 
 My bookings shows the next booking first. Save ticket downloads a PNG. Calendar exports an ICS event with a 15-minute reminder. Imported events are independent of ParkPune, so remove them manually after cancellation. Book again opens the same facility with the previous duration and bay type, subject to availability. It still requires confirmation.
+
+## Pilot walkthrough
+
+Use the driver map at /, the [gate desk](https://parkpune.vercel.app/attendant.html), the [studio](https://parkpune.vercel.app/admin.html) and [operations](https://parkpune.vercel.app/operations.html). The grid icon opens all services. Localhost enables staff tools. On Vercel start from the private studio bookmark, then follow Operations or Driver map. The secret grants all staff privileges. Keep it out of screenshots, shared links and commits. The roster documents shifts and roles without separate accounts.
+
+1. Choose a garage and Book ahead. Review a bay and tick Start now to demonstrate immediate check-in. Confirm simulated UPI, show the QR or copy the check-in code. In the gate desk verify the demo vehicle, floor and bay, mark parked, then mark departure. Check the wallet and rate the visit. A QR grants check-in and departure access. Keep tickets private.
+2. Try Near me, My car, the hourly Outlook, EV charging filters and monthly walk-in passes. GPS and camera require HTTPS or localhost and browser permission. Pins are local. Reminders and status updates require an open page. Forecasts are illustrative. The walk-in pass gives no reserved bay or charging entitlement.
+3. Use Community to ask for a street check. Use another browser near that segment to reply with a fresh photo. Open Inbox for reports and updates. The authority queue is internal. No agency is contacted. Use staged, non-sensitive photos without faces, plates or private documents. Location checks are indicative. Device-local identity and review tools are for demonstration.
+4. Add a lot in Operations, approve it and allow up to a minute for the directory to refresh. Trace a local plan in Studio, edit bays and publish. The original plan stays in the tab. The default concurrent reservation limit is 35% per floor rounded down with at least one slot when enabled. Set zero to disable. The default premium is 15%. The default grace period is 15 minutes with half credit for a missed arrival. Walk-ins use counters. Historical occupancy reflects recorded reservations.
+5. Use Operations for charger approvals and sessions, pass validation, staff, offers, reports, disputes, refunds and settlements. Money, payouts, plates, partner sites and charger data are simulated. No bank, hardware, FASTag, ANPR or government connection is configured.
+
+## Development
+
+The driver services are in hub.js and booking.js. The gate desk uses attendant.js and lifecycle.cjs. Community and operations each have a browser script, CSS, server module and test file. The routes in vercel.json use api/state.js and api/services.js. Local shared state uses ignored *.local.json files. Production uses a private Vercel Blob store and STUDIO_KEY. No Firebase service is required. Browser polling pauses in hidden tabs for the main feeds. Public garage and street views refresh about every 15 and 20 seconds. Monitor hosting and storage usage before wider rollout.
+
+Run node --test *.test.cjs for model tests, npm test with the local server running for Edge, and node build.cjs for the public bundle. Only files listed in assets.cjs and generated vendor scripts are needed in dist. Never publish local databases or studio keys.

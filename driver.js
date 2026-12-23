@@ -34,6 +34,7 @@ function availableNow(b, g) {
     (choice !== "walk" || b.mode === "Walk-in") &&
     (!$("bayKind").value || b.kind === $("bayKind").value) &&
     (live || b.mode !== "Walk-in") &&
+    !g.bookings.some((t) => t.id === b.id && t.state === "overstay") &&
     freeBay(
       b,
       g.bookings,
@@ -58,6 +59,8 @@ function chooseFilter(value) {
   overview = true;
   lastFloor = null;
   resetView();
+  if (value === "ev") chargers();
+  else drawChargers();
 }
 $("chips").onclick = (e) => {
   const button = e.target.closest("[data-choice]");
@@ -90,11 +93,9 @@ function mobileSummary() {
     $("mobileLot").innerHTML = "<p>No sites found.</p>";
     return;
   }
-  const free = g.floors
-    .flatMap((f) => f.bays)
-    .filter((b) => availableNow(b, g)).length;
+  const free = totalFree(g);
   $("mobileLot").innerHTML =
-    `<div class="mobileHeading"><button aria-label="Previous garage" onclick="stepSite(-1)">‹</button><div><h3>${siteNames[activeSite]}</h3><small>${free} ${live ? "open" : "bookable"} · ₹${g.price}/hr · Demo</small></div><button aria-label="Next garage" onclick="stepSite(1)">›</button></div><div class=row><button onclick="openLot(activeSite)">View bays</button><button class=primary onclick="startBooking()">Book spot · ₹${g.price}/hr</button></div>`;
+    `<div class="mobileHeading"><button aria-label="Previous garage" onclick="stepSite(-1)">‹</button><div><h3>${siteNames[activeSite]}</h3><small>${free} ${live ? "open" : "bookable"} · ₹${live ? g.price : g.bookingRate}/hr · Demo</small></div><button aria-label="Next garage" onclick="stepSite(1)">›</button></div><div class=row><button onclick="openLot(activeSite)">View bays</button><button class=primary onclick="startBooking()">Book spot · ₹${g.bookingRate}/hr</button></div>`;
 }
 function startBooking() {
   if (choice === "walk") choice = "all";
@@ -105,23 +106,32 @@ function startBooking() {
 function refreshLots() {
   if (!garages.length) return;
   if (!live && choice === "walk") choice = "all";
-  siteList = [2, 0, 1].filter(matches);
+  siteList = [2, 0, 1, ...garages.slice(3).map((_, n) => n + 3)].filter(
+    matches,
+  );
   if (!siteList.length) {
     choice = "all";
-    siteList = [2, 0, 1].filter(matches);
+    siteList = [2, 0, 1, ...garages.slice(3).map((_, n) => n + 3)].filter(
+      matches,
+    );
   }
   if (!siteList.includes(activeSite)) activeSite = siteList[0];
+  if (me)
+    siteList.sort(
+      (a, b) =>
+        map.distance(me, locationsData[a]) - map.distance(me, locationsData[b]),
+    );
+  drawChargers();
   pins.clearLayers();
   $("lots").innerHTML = "";
   let total = 0;
   for (const i of siteList) {
     const g = garages[i],
       l = locationsData[i],
-      free = g.floors
-        .flatMap((f) => f.bays)
-        .filter((b) => availableNow(b, g)).length;
+      free = totalFree(g);
     total += free;
     const info = [
+      distanceTo(l),
       i === 2 ? "Surface" : "Covered",
       g.floors.some((f) => f.bays.some((b) => b.kind === "EV"))
         ? "EV charging"
@@ -134,7 +144,7 @@ function refreshLots() {
       .join(" · ");
     $("lots").insertAdjacentHTML(
       "beforeend",
-      `<button class="lotOpen" data-site="${i}" onclick="openLot(${i})"><span>${siteNames[i]} <em>${free} free</em><small>${info}</small></span><span class=rate>₹${g.price}/hr</span></button>`,
+      `<button class="lotOpen" data-site="${i}" onclick="openLot(${i})"><span>${siteNames[i]} <em>${free} free</em><small>${info}</small></span><span class=rate>₹${live ? g.price : g.bookingRate}/hr</span></button>`,
     );
     L.marker([l.lat, l.lng], {
       title: l.name + " · Demo",
@@ -146,7 +156,7 @@ function refreshLots() {
           '<span data-site="' +
           i +
           '"><i></i>' +
-          (free ? "₹" + g.price + "/hr" : "Full") +
+          (free ? "₹" + (live ? g.price : g.bookingRate) + "/hr" : "Full") +
           "</span>",
       }),
     })
@@ -189,6 +199,12 @@ async function loadLots() {
     const next = await api(),
       changed = JSON.stringify(garages) !== JSON.stringify(next);
     garages = next;
+    syncSites(next);
+    next.forEach((g, i) => {
+      if (i >= 3) siteNames[i] = locationsData[i].name;
+    });
+    window.bookingSync?.(next);
+    if (changed) updateNext();
     if (
       changed ||
       (live &&
@@ -223,9 +239,7 @@ function openLot(i, f = -1, selected = null) {
     );
     return;
   }
-  const counts = g.floors.map(
-    (floor) => floor.bays.filter((o) => availableNow(o, g)).length,
-  );
+  const counts = countsFor(g);
   if (!g.floors[f])
     f = Math.max(
       0,
@@ -234,7 +248,7 @@ function openLot(i, f = -1, selected = null) {
   activeSite = i;
   highlight();
   mobileSummary();
-  if (selected === null)
+  if (counts[f] && selected === null)
     selected =
       g.floors[f].bays.find(
         (o) => availableNow(o, g) && (!live || o.mode !== "Walk-in"),
@@ -242,20 +256,25 @@ function openLot(i, f = -1, selected = null) {
   view = { i, f, selected };
   lastFloor = view;
   const floor = g.floors[f],
-    b = floor.bays.find((b) => b.id === selected && availableNow(b, g));
+    b =
+      counts[f] &&
+      floor.bays.find((b) => b.id === selected && availableNow(b, g));
   if (!b) selected = null;
   lastFloor.selected = selected;
-  const free = floor.bays.filter((o) => availableNow(o, g)).length;
+  const free = counts[f],
+    stat = g.liveFloors[f];
+  if (!free) lastFloor.selected = null;
   presentFloor(
     `<span>${siteNames[i]}</span> <em>${free} free</em>`,
-    `<p class="lotMeta">Demo inventory · ₹${g.price}/hr · <a target=_blank href="https://www.openstreetmap.org/${l.src}">Map ↗</a></p>
- ${live ? `<p>${free} free now on this floor · Includes walk-ins</p>` : ""}
- <div class="row floorNav"><button id=access>Entry &amp; exit ↗</button>${g.floors.map((_, n) => `<button class="${n === f ? "on" : ""}" onclick="openLot(${i},${n})" aria-label="Floor ${n + 1}, ${counts[n]} free"><span>F<span class=longFloor>loor </span>${n + 1}</span> <span class=bayCount>${counts[n]}</span></button>`).join("")}</div>
+    `<p class="lotMeta">Demo · ₹${g.price}/hr walk-in · ₹${g.bookingRate}/hr reserved · ${g.opens}:00–${g.closes}:00 IST ${distanceTo(l) ? "· " + distanceTo(l) : ""} ${navigateLink(l)}</p>
+ <div class=lotLinks><b>${stat.status} now · ${stat.occupied}/${stat.capacity} used</b><button onclick="forecast(${i})">Outlook</button><button onclick="chargers()">Chargers</button><button onclick="community('issue',{i:${i}})">Report</button></div>
+ ${free ? "" : "<p>No matches for these filters, hours or quota. Try another floor or see Outlook.</p>"}
+  <div class="row floorNav"><button id=access>Entry &amp; exit ↗</button>${g.floors.map((_, n) => `<button class="${n === f ? "on" : ""}" onclick="openLot(${i},${n})" aria-label="Floor ${n + 1}, ${counts[n]} free"><span>F<span class=longFloor>loor </span>${n + 1}</span> <span class=bayCount>${counts[n]}</span></button>`).join("")}</div>
  <div class=scrollplan><div class=blueprint id=layout></div></div>
  <p class="bayLegend">Gray = unavailable or filtered out<span>Swipe →</span></p>
  <section class=chooseTime><h3>${b ? "Bay #" + b.num + " · " + b.kind : "Choose a bay"} <em>Floor ${f + 1}</em></h3>
- <div class=timing>${[1, 2, 4].map((d) => `<button class="${d === +$("duration").value ? "on" : ""}" onclick="$('duration').value=${d};render();openLot(${i},${f},lastFloor.selected)">${d} hr <span>₹${g.price * d}</span></button>`).join("")}</div>
- <div class="row payRow"><b>${b ? "Bay " + b.num + " · " + b.kind + " · " + b.mode : ""}</b><button class="primary end" id=pay ${!live && !b ? "disabled" : ""}>${live ? "Choose booking time" : "Review · ₹" + g.price * $("duration").value + " demo"}</button></div>
+ <div class=timing>${[1, 2, 4].map((d) => `<button class="${d === +$("duration").value ? "on" : ""}" onclick="$('duration').value=${d};render();openLot(${i},${f},lastFloor.selected)">${d} hr <span>₹${g.bookingRate * d}</span></button>`).join("")}</div>
+ <div class="row payRow"><b>${b ? "Bay " + b.num + " · " + b.kind + " · " + b.mode : ""}</b><button class="primary end" id=pay ${!live && !b ? "disabled" : ""}>${live ? "Choose booking time" : "Review · ₹" + g.bookingRate * $("duration").value + " demo"}</button></div>
  </section><small>Operating status and ownership unverified. No real booking or payment.</small><p id=choiceError></p>`,
   );
   if (!live) {
@@ -277,7 +296,7 @@ function openLot(i, f = -1, selected = null) {
     pick.id = "pickBay";
     pick.setAttribute("aria-label", "Available bay");
     pick.add(new Option(free ? "Select a bay" : "No available bays", ""));
-    for (const o of floor.bays.filter((o) => availableNow(o, g)))
+    for (const o of floor.bays.filter((o) => free && availableNow(o, g)))
       pick.add(
         new Option("Bay " + o.num + " · " + o.kind + " · " + o.mode, o.id),
       );
@@ -341,7 +360,12 @@ function openLot(i, f = -1, selected = null) {
         bays: floor.bays.map((o) => ({ ...o, y: o.y === 50 ? 10 : 150 })),
       }
     : floor;
-  drawUnits($("layout"), diagram, (o) => !availableNow(o, g), selected);
+  drawUnits(
+    $("layout"),
+    diagram,
+    (o) => !free || !availableNow(o, g),
+    selected,
+  );
   const ratio = compact.matches
     ? 1
     : Math.min(1, ($("layout").parentElement.clientWidth - 26) / floor.w);
@@ -370,7 +394,7 @@ function openLot(i, f = -1, selected = null) {
     .querySelectorAll("button")
     .forEach((el, n) => {
       const o = floor.bays[n];
-      el.disabled = !availableNow(o, g);
+      el.disabled = !free || !availableNow(o, g);
       el.onclick = () => {
         const panel = el.closest(".scrollplan"),
           x = panel.scrollLeft,
@@ -396,26 +420,28 @@ function openLot(i, f = -1, selected = null) {
     }
     const a = start(),
       finish = end(),
-      price = g.price * +$("duration").value;
+      price = (g.bookingRate ?? g.price) * +$("duration").value;
     view = null;
     show(
       "Review booking",
-      `${passHTML({ i, floor: f, num: b.num, kind: b.kind, a, end: finish, price })}<p>${b.mode} · ₹${g.price}/hr</p><p>Demo only. No payment or real parking space is reserved.</p>
-      <div class=row><button id=editChoice>Change bay</button><button class="primary end" id=confirmBook>Confirm demo booking</button></div><p id=err role=alert></p>`,
+      `<div id=reviewCard>${passHTML({ i, floor: f, num: b.num, kind: b.kind, a, end: finish, price })}</div>${demoCheckout(g, b)}\n<div class=row><button id=editChoice>Change bay</button><button class="primary end" id=confirmBook>Simulate UPI · ₹${price}</button></div><p id=err role=alert></p>`,
     );
+    $("arriveNow").onchange = () => updateReview(i, f, b, a, finish, price);
     $("editChoice").onclick = () => openLot(i, f, b.id);
     $("confirmBook").onclick = async () => {
       const action = $("confirmBook");
       if (action.disabled) return;
       action.disabled = true;
-      if (a <= Date.now())
+      const chosen = $("arriveNow").checked ? Date.now() : a;
+      if (!$("arriveNow").checked && a <= Date.now())
         return ($("err").textContent =
           "This time has passed. Close this window and choose another arrival.");
       const request = {
         floor: f,
         id: b.id,
-        a,
-        end: finish,
+        a: chosen,
+        vehicle: $("demoVehicle").value,
+        end: chosen + finish - a,
         rev: g.rev,
         attempt: crypto.randomUUID(),
       };
@@ -490,6 +516,15 @@ modal.addEventListener("cancel", (e) => {
   if (modal.inert) e.preventDefault();
 });
 modal.addEventListener("close", () => (view = null));
+function currentTicket(t) {
+  return (
+    t.state === "parked" ||
+    t.state === "overstay" ||
+    ((!t.state || t.state === "confirmed") &&
+      t.end > Date.now() &&
+      (!t.graceMinutes || Date.now() < t.a + t.graceMinutes * 60000))
+  );
+}
 function tickets(newKey) {
   view = null;
   receipts = readReceipts();
@@ -503,19 +538,20 @@ function tickets(newKey) {
   updateNext();
   const entries = receipts.map((t, n) => ({ t, n }));
   const upcoming = entries
-    .filter(({ t }) => t.end > Date.now())
+    .filter(({ t }) => currentTicket(t))
     .sort((x, y) => x.t.a - y.t.a);
   if (newKey)
     upcoming.sort(
       (x, y) => Number(y.t.key === newKey) - Number(x.t.key === newKey),
     );
   const past = entries
-    .filter(({ t }) => t.end <= Date.now())
+    .filter(({ t }) => !currentTicket(t) && t.state !== "cancelled")
     .sort((x, y) => y.t.end - x.t.end);
   const cards = (list) => list.map(({ t, n }) => passHTML(t, n)).join("");
   show(
     newKey ? "Demo booking confirmed" : "My bookings",
-    pending +
+    '<button class=walletOpen onclick="showWallet()">Wallet &amp; credits</button>' +
+      pending +
       (upcoming.length
         ? cards(upcoming)
         : "<p>No upcoming demo bookings on this device.</p>") +
@@ -528,6 +564,7 @@ function tickets(newKey) {
         : "") +
       "<small>Device-only demo tickets. No actual parking or payment.</small>",
   );
+  drawCodes();
   modal.scrollTop = 0;
 }
 async function cancelTicket(n) {
@@ -547,9 +584,8 @@ async function cancelTicket(n) {
     return;
   modal.inert = true;
   try {
-    await api("cancel", t.i, { key: t.key });
-    receipts = readReceipts().filter((r) => r.key !== t.key);
-    localStorage.receipts = JSON.stringify(receipts);
+    const refund = await api("cancel", t.i, { key: t.key });
+    keepReceipt(refund, "request-" + t.attempt);
     tickets();
     loadLots();
   } catch {
@@ -558,10 +594,13 @@ async function cancelTicket(n) {
     modal.inert = false;
   }
 }
-loadLots();
-setInterval(() => {
-  if (!document.hidden) loadLots();
-}, 3000);
+addEventListener("DOMContentLoaded", loadLots);
+setInterval(
+  () => {
+    if (!document.hidden) loadLots();
+  },
+  location.hostname === "127.0.0.1" ? 3000 : 15000,
+);
 const approaches = [
   {
     title: "FC Road · service road",
@@ -605,6 +644,12 @@ modal.addEventListener("close", closeAccess);
 function accessView(i, f, selected) {
   view = null;
   const site = approaches[i];
+  if (!site)
+    return openHub(
+      "Entry & exit",
+      navigateLink(locationsData[i]) +
+        "<p>See the marked access lane on the floor plan. Follow posted signs on arrival.</p>",
+    );
   show(
     locationsData[i].name,
     `<div class=row><button id=returnPlan>← Floor plan</button><b>${site.title}</b></div>
@@ -684,6 +729,9 @@ const passTime = (v) =>
 const passState = (t) =>
   Date.now() < t.a ? "Upcoming" : Date.now() < t.end ? "Active" : "Completed";
 const timing = (t) => {
+  if (t.state === "overstay") return "Overstay";
+  if (t.state === "no-show") return "No-show";
+  if (t.state === "parked") return "Parked";
   const mins = Math.ceil(
     ((Date.now() < t.a ? t.a : t.end) - Date.now()) / 60000,
   );
@@ -698,7 +746,7 @@ const timing = (t) => {
 };
 function updateNext() {
   const t = readReceipts()
-    .filter((t) => t.end > Date.now())
+    .filter((t) => currentTicket(t))
     .sort((a, b) => a.a - b.a)[0];
   $("upcoming").hidden = !t;
   if (t)
@@ -721,11 +769,11 @@ function passHTML(t, n) {
  ${
    review
      ? ""
-     : `<div class=passActions>
+     : `${ticketExtras(t, n)}<div class=passActions>
  <button onclick="savePass(${n})"><i data-lucide="download"></i>Save ticket</button>
  ${t.end > Date.now() ? `<button onclick="calendarPass(${n})"><i data-lucide="calendar-plus"></i>Calendar</button><button onclick="ticketAccess(${n})"><i data-lucide="route"></i>Entry & exit</button>` : ""}
  <button onclick="again(${n})"><i data-lucide="repeat"></i>Book again</button></div>
- ${t.end > Date.now() ? `<button class=cancelPass onclick="cancelTicket(${n})">Cancel booking</button>` : ""}`
+ ${currentTicket(t) && (!t.state || t.state === "confirmed") ? `<button class=cancelPass onclick="cancelTicket(${n})">Cancel booking</button>` : ""}`
  }
  </article>`;
 }
@@ -845,7 +893,7 @@ function savePass(n) {
     "white",
   );
   text("Demo only. No real parking or payment.", 56, 859, 28, "#ccd6cf");
-  canvas.toBlob((blob) => downloadPass(blob, t.a + ".png"));
+  downloadWithQr(t, canvas);
 }
 
 updateNext();

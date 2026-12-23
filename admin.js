@@ -32,7 +32,12 @@ function saveDraft() {
   try {
     localStorage.setItem(
       draftKey(),
-      JSON.stringify({ rev: g.rev, floors: g.floors, price: g.price }),
+      JSON.stringify({
+        rev: g.rev,
+        floors: g.floors,
+        price: g.price,
+        policy: policyValues(g),
+      }),
     );
   } catch {
     message("Draft storage full. Keep this tab open until published.");
@@ -56,6 +61,7 @@ function restoreDraft() {
     ) {
       g.floors = saved.floors;
       g.price = saved.price;
+      Object.assign(g, saved.policy || {});
       dirty = true;
       message("Restored local draft");
     } else localStorage.removeItem(draftKey());
@@ -144,6 +150,8 @@ function draw() {
     "beforeend",
     '<div id=handle title="Drag to resize"></div>',
   );
+  paintPolicy();
+  drawReference();
   const all = g.floors.flatMap((x) => x.bays).filter(parking);
   $("stats").textContent =
     all.length +
@@ -399,24 +407,33 @@ window.onbeforeunload = (e) => {
 };
 async function init() {
   data = await (await fetch("/garages")).json();
-  choose(0);
+  syncSites(data);
+  $("site").innerHTML = options(locationsData.map((l) => l.name));
+  const requested = Number(new URLSearchParams(location.search).get("i"));
+  $("site").selectedIndex = data[requested] ? requested : 0;
+  choose($("site").selectedIndex);
+  $("back").href = "./" + location.hash;
   if (location.hostname.endsWith("vercel.app") && !location.hash) {
     $("save").disabled = true;
     $("save").textContent = "Preview only";
     message("Preview mode · Open your private studio link to publish.");
   }
-  setInterval(async () => {
-    try {
-      const latest = await (await fetch("/garages")).json();
-      data = latest;
-      if (
-        !drag &&
-        JSON.stringify(g.bookings) !== JSON.stringify(data[index].bookings)
-      ) {
-        g.bookings = data[index].bookings;
-        draw();
-      }
-    } catch {}
-  }, 3000);
+  setInterval(
+    async () => {
+      if (document.hidden) return;
+      try {
+        const latest = await (await fetch("/garages")).json();
+        data = latest;
+        if (
+          !drag &&
+          JSON.stringify(g.bookings) !== JSON.stringify(data[index].bookings)
+        ) {
+          g.bookings = data[index].bookings;
+          draw();
+        }
+      } catch {}
+    },
+    location.hostname === "127.0.0.1" ? 3000 : 20000,
+  );
 }
 init().catch(() => message("Open the admin dashboard on the server computer."));

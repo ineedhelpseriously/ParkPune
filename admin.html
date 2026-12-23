@@ -11,6 +11,7 @@
       ><a href="./" id="back">← Driver map</a
       ><strong>ParkPune <span>/ Garage studio</span></strong
       ><select id="site" aria-label="Facility"></select
+      ><button onclick="staffLink('operations.html')">Operations</button
       ><button id="undo">Undo</button><button id="save">Publish layout</button>
     </header>
     <main>
@@ -19,6 +20,27 @@
         <div id="floors"></div>
         <button id="add">＋ Add floor</button
         ><button id="remove">Remove floor</button>
+        <details>
+          <summary>Trace floor plan</summary>
+          <label
+            >Local image or PDF<input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,application/pdf"
+              id="traceFile"
+          /></label>
+          <label
+            >Opacity<input
+              type="range"
+              id="fade"
+              min="0"
+              max="95"
+              value="40" /></label
+          ><button id="clearTrace">Remove reference</button>
+          <p>
+            For tracing in this tab only. Publish shares the bays, never the
+            source file.
+          </p>
+        </details>
         <h3>Frame · px</h3>
         <div class="pair">
           <label
@@ -35,17 +57,28 @@
         <label
           >Hourly rate · ₹<input type="number" min="0" max="10000" id="price"
         /></label>
-        <h3>Access roads</h3>
-        <label
-          >Traffic direction<select id="flow">
-            <option value="forward">Left → Right</option>
-            <option value="reverse">Right → Left</option>
-          </select></label
-        >
-        <label
-          >Road position · px<input id="laneY" type="number" min="0" step="10"
-        /></label>
-        <button id="autoLane">Find open aisle</button>
+        <details open>
+          <summary>Reservation policy</summary>
+          <div id="policy"></div>
+          <p id="policyHint"></p>
+        </details>
+        <details open>
+          <summary>Access roads</summary>
+          <label
+            >Traffic direction<select id="flow">
+              <option value="forward">Left → Right</option>
+              <option value="reverse">Right → Left</option>
+            </select></label
+          >
+          <label
+            >Road position · px<input
+              id="laneY"
+              type="number"
+              min="0"
+              step="10"
+          /></label>
+          <button id="autoLane">Find open aisle</button>
+        </details>
         <h3>Inventory</h3>
         <div id="stats"></div>
         <p>Demo facility. Published changes appear on the driver map.</p>
@@ -79,6 +112,7 @@
     </main>
     <script src="node_modules/lucide/dist/umd/lucide.js"></script>
     <script src="model.js"></script>
+    <script src="studio-tools.js"></script>
     <script src="admin.js"></script>
   </body>
 </html>

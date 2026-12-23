@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Operations · ParkPune</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Commissioner:wght@400;500;600;700&family=Space+Mono&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="operations.css" />
+    <script src="node_modules/lucide/dist/umd/lucide.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="./" class="brand"><b>P</b> ParkPune</a><span>Operations</span
+      ><select id="site" aria-label="Facility"></select
+      ><button id="theme" aria-label="Change theme"></button>
+    </header>
+    <div class="shell">
+      <aside>
+        <nav id="nav"></nav>
+        <div class="links">
+          <a href="admin.html" id="studio">Garage studio ↗</a
+          ><a href="attendant.html" id="staff">Attendant ↗</a
+          ><a href="/?tool=inbox" id="inbox">Issue inbox ↗</a
+          ><a href="./">Driver map ↗</a>
+        </div>
+      </aside>
+      <main>
+        <div class="top">
+          <div>
+            <small id="mode">PARKPUNE / DEMO</small>
+            <h1 id="title">Operations</h1>
+          </div>
+          <button id="reload">Refresh</button>
+        </div>
+        <p id="access"></p>
+        <section id="panel">Loading facilities…</section>
+        <footer>Demo data · Times in IST · No money moves</footer>
+      </main>
+    </div>
+    <dialog id="sheet"><form id="edit"></form></dialog>
+    <div id="toast" role="status" hidden></div>
+    <script src="model.js"></script>
+    <script src="operations.js"></script>
+  </body>
+</html>

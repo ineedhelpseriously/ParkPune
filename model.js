@@ -151,3 +151,14 @@ if (typeof document !== "undefined") {
     if (e.key === "theme") applyTheme(e.newValue);
   });
 }
+if (typeof window !== "undefined") {
+  window.syncSites = (rows) =>
+    rows.forEach((g, i) => {
+      if (i >= 3 && g.site)
+        locationsData[i] = {
+          ...g.site,
+          name: String(g.site.name).replace(/[<>&"']/g, ""),
+        };
+    });
+  window.staffLink = (path) => location.assign(path + location.hash);
+}

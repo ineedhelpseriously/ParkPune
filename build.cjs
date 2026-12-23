@@ -1,17 +1,7 @@
-const fs = require("node:fs");
+const fs = require("node:fs"),
+  { files, vendor, vendorPath } = require("./assets.cjs");
 fs.mkdirSync("dist", { recursive: true });
-for (const name of [
-  "index.html",
-  "admin.html",
-  "model.js",
-  "app.js",
-  "admin.js",
-  "driver.js",
-  "street.js",
-  "roads.js",
-  "street.css",
-  "studio.css",
-]) {
+for (const name of files) {
   let src = fs.readFileSync(name, "utf8");
   if (name.endsWith(".html"))
     src = src
@@ -19,9 +9,7 @@ for (const name of [
       .replaceAll("node_modules/lucide/dist/umd/", "/");
   fs.writeFileSync("dist/" + name, src);
 }
-for (const file of [
-  "leaflet/dist/leaflet.css",
-  "leaflet/dist/leaflet.js",
-  "lucide/dist/umd/lucide.js",
-])
+for (const file of vendor)
   fs.copyFileSync("node_modules/" + file, "dist/" + file.split("/").pop());
+for (const name of ["qr.js", "jsQR.js"])
+  fs.writeFileSync("dist/" + name, vendorPath(name));

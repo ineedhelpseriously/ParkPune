@@ -1,0 +1,242 @@
+.gateBlock,
+.ticketLinks,
+.payStats,
+.gate header,
+.shiftBar,
+.gatePair,
+.gate form#verify,
+.queueRow,
+.deskFloor > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.gateBlock,
+.ticketLinks,
+.payStats,
+.paymentBox,
+.walletLine {
+  padding: 12px 16px;
+  border-top: 1px solid var(--rule);
+}
+.gateBlock canvas {
+  width: 126px !important;
+  height: 126px !important;
+  border-radius: 10px;
+}
+.gateBlock > div,
+.payStats span {
+  flex: 1;
+  min-width: 132px;
+}
+.gateBlock small,
+.payStats b {
+  display: block;
+  margin: 4px 0;
+}
+.payStats b {
+  font-size: 23px;
+  color: var(--accent);
+}
+.gateBlock button,
+.ticketLinks button,
+.walletOpen,
+.ticketLinks a {
+  font-size: 13px;
+  padding: 8px 10px;
+}
+.ticketLinks a {
+  color: var(--accent);
+}
+.walletOpen {
+  margin: 12px 0;
+}
+.paymentBox {
+  background: var(--shade);
+  border-radius: 14px;
+}
+.paymentBox label {
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+.paymentBox p,
+.paymentBox summary {
+  font-size: 13px;
+  margin: 6px 0;
+}
+.nowToggle input {
+  accent-color: #1d4ed8;
+  width: 19px;
+  height: 19px;
+}
+.bookingAlert {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  z-index: 3000;
+  background: var(--text);
+  color: var(--panel);
+  max-width: calc(100vw - 36px);
+}
+.gate {
+  font:
+    15px/1.45 Commissioner,
+    "Segoe UI",
+    sans-serif;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+.gate * {
+  box-sizing: border-box;
+}
+.gate [hidden] {
+  display: none !important;
+}
+.gate header {
+  background: var(--panel);
+  padding: 16px clamp(16px, 4vw, 60px);
+  border-bottom: 1px solid var(--rule);
+  gap: 20px;
+}
+.gate a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.gate header strong {
+  font-size: 18px;
+  margin-right: auto;
+}
+.gate main {
+  max-width: 1100px;
+  margin: auto;
+  padding: 24px 18px;
+}
+.gate section,
+.gate button,
+.gate select,
+.gate input {
+  background: var(--panel);
+  border-radius: 12px;
+  border: 1px solid var(--rule);
+  color: inherit;
+  padding: 10px 13px;
+  font: inherit;
+}
+.gate button {
+  font-weight: 600;
+  cursor: pointer;
+}
+.gate button:hover {
+  border-color: #2563eb;
+}
+.gate h1,
+.gate h2,
+.gate h3 {
+  margin: 0 0 6px;
+  font-weight: 650;
+  letter-spacing: -0.5px;
+}
+.gate h2 {
+  font-size: 20px;
+}
+.gate small,
+.gate p {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 6px 0 13px;
+}
+.gate .solid,
+.gate .active {
+  background: #1d4ed8;
+  color: white;
+  border-color: #1d4ed8;
+}
+.gate button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.gateGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 20px;
+  align-items: start;
+}
+.gate section {
+  padding: 20px;
+  border-radius: 20px;
+}
+.gate form {
+  margin: 14px 0;
+}
+.gate label {
+  display: block;
+  margin: 8px 0;
+  flex: 1;
+}
+.gate input,
+.gate label select {
+  width: 100%;
+  margin-top: 4px;
+  min-width: 0;
+}
+.gate #code {
+  width: 0;
+  flex: 1;
+  margin: 0;
+}
+.shiftBar {
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.queueRow,
+.deskFloor {
+  border-top: 1px solid var(--rule);
+  padding: 16px 0;
+}
+.queueRow div {
+  flex: 1;
+}
+.queueRow p {
+  margin-bottom: 0;
+}
+.gate .deskFloor button,
+.queueRow button {
+  font-size: 13px;
+  padding: 8px;
+}
+.gate #video {
+  width: 100%;
+  max-height: 270px;
+  margin-top: 12px;
+}
+.gate #result,
+.gate .emphasis {
+  color: var(--accent);
+  font-weight: 700;
+}
+.gate .warning {
+  color: #c96730;
+}
+@media (max-width: 730px) {
+  .gateGrid {
+    grid-template-columns: 100%;
+  }
+  .gate header strong {
+    display: none;
+  }
+  .gate header {
+    justify-content: space-between;
+  }
+  .gateBlock {
+    padding: 10px;
+  }
+  .gateBlock canvas {
+    width: 112px !important;
+    height: 112px !important;
+  }
+}

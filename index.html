@@ -16,6 +16,10 @@
     href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&amp;family=Commissioner:wght@400;500;600;700&amp;family=Space+Mono:wght@400;700&amp;display=swap"
     rel="stylesheet"
   />
+  <link rel="stylesheet" href="community.css" /><link
+    rel="stylesheet"
+    href="booking.css"
+  /><link rel="stylesheet" href="hub.css" />
   <body class="driver">
     <header>
       <div class="row">
@@ -36,15 +40,37 @@
           <i data-lucide="map"></i>Explore</button
         ><button title="My bookings" onclick="tickets()">
           <i data-lucide="ticket"></i>My bookings</button
-        ><button title="Garage studio" onclick="location.href = 'admin.html'">
+        ><button title="Garage studio" onclick="staffLink('admin.html')">
           <i data-lucide="panels-top-left"></i>Garage studio
         </button>
       </nav>
-      <button class="end" onclick="info()" title="Demo data">
-        <i data-lucide="info"></i>About
+      <button class="end" onclick="toolsMenu()" title="More services">
+        <i data-lucide="grid-2x2"></i>More
       </button>
       <button id="theme" title="Toggle color theme"></button>
     </header>
+    <div id="services">
+      <button onclick="searchPune()" class="seek">
+        <i data-lucide="search"></i>Find a destination
+      </button>
+      <button onclick="community('nearby')">
+        <i data-lucide="messages-square"></i>Community
+        <span data-community-alerts hidden></span>
+      </button>
+      <button onclick="community('issue', { i: activeSite })">
+        <i data-lucide="flag"></i>Report issue
+      </button>
+      <button onclick="myCar()">
+        <i data-lucide="car"></i>My car <span id="carTime"></span>
+      </button>
+      <button onclick="passes()">
+        <i data-lucide="calendar-range"></i>Passes
+      </button>
+      <button onclick="showWallet()"><i data-lucide="wallet"></i>Wallet</button>
+      <button onclick="toolsMenu()">
+        <i data-lucide="layout-grid"></i>More
+      </button>
+    </div>
     <main>
       <aside>
         <div id="scene">
@@ -53,6 +79,9 @@
             <button id="home"><i data-lucide="scan"></i>Overview</button
             ><button id="fc">FC Road</button><button id="jm">JM Road</button>
           </div>
+          <button id="locate" title="Use my location" onclick="locateUser()">
+            <i data-lucide="locate-fixed"></i>
+          </button>
           <div id="legend" class="row"></div>
         </div>
         <div id="mobileLot"></div>
@@ -90,7 +119,9 @@
         <div id="feed">
           <div id="status"></div>
           <div id="recent"></div>
-          <button id="report" class="primary">
+          <button onclick="community('nearby', { section: road + '-L-0' })">
+            Ask for a photo</button
+          ><button id="report" class="primary">
             <i data-lucide="plus"></i>Report parking</button
           ><small
             >Reports expire in 5 min. Follow signs. Only report when
@@ -113,6 +144,10 @@
     <script src="app.js?v=3"></script>
     <script src="model.js"></script>
     <script src="street.js"></script>
+    <script src="/qr.js"></script>
     <script src="driver.js"></script>
+    <script src="hub.js"></script>
+    <script src="booking.js"></script>
+    <script src="community.js"></script>
   </body>
 </html>

@@ -5,3 +5,4 @@ node_modules/
 dist/
 check.cjs
 README.md
+*.local.json*

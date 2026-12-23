@@ -15,7 +15,8 @@ module.exports = async (req, res) => {
     return send(400);
   const path = reports ? "curbs.json" : "inventory.json";
   try {
-    const meta=req.method==="POST"?await head(path).catch(()=>null):null;
+    const meta =
+      req.method === "POST" ? await head(path).catch(() => null) : null;
     const item = await get(path, { access: "private", useCache: false });
     const db = item
       ? await new Response(item.stream).json()
@@ -29,12 +30,22 @@ module.exports = async (req, res) => {
           contentType: "application/json",
           addRandomSuffix: false,
           ...(item
-            ? { allowOverwrite: true, ifMatch: meta?.etag||item.blob.etag.replace(/^W\//,"").replaceAll('"',"") }
+            ? {
+                allowOverwrite: true,
+                ifMatch:
+                  meta?.etag ||
+                  item.blob.etag.replace(/^W\//, "").replaceAll('"', ""),
+              }
             : { allowOverwrite: false }),
         });
         return send(200, JSON.stringify(result));
       } catch (e) {
-        console.error(e.name,String(e.message).replace(/vercel_blob_[^ ]+/g,"[redacted]").slice(0,200));
+        console.error(
+          e.name,
+          String(e.message)
+            .replace(/vercel_blob_[^ ]+/g, "[redacted]")
+            .slice(0, 200),
+        );
         return send(409);
       }
     }
@@ -54,24 +65,26 @@ module.exports = async (req, res) => {
       else db[id] = { state, at: now };
       return await store(db, { now, reports: db });
     }
+    require("../listing.cjs").appendLots(
+      db,
+      await require("../services.cjs").approvedCloud(),
+    );
     if (req.method === "GET")
       return send(
         200,
-        JSON.stringify(
-          db.map((g) => ({
-            ...g,
-            bookings: g.bookings
-              .filter((t) => t.end > Date.now())
-              .map(({ id, a, end }) => ({ id, a, end })),
-          })),
-        ),
+        JSON.stringify(require("../lifecycle.cjs").snapshot(db)),
       );
     const owner =
       Boolean(process.env.STUDIO_KEY) &&
       req.headers["x-studio"] === process.env.STUDIO_KEY.trim();
     return await mutate(db, req.body, owner, send, store);
   } catch (e) {
-    console.error(e.name,String(e.message).replace(/vercel_blob_[^ ]+/g,"[redacted]").slice(0,200));
+    console.error(
+      e.name,
+      String(e.message)
+        .replace(/vercel_blob_[^ ]+/g, "[redacted]")
+        .slice(0, 200),
+    );
     return send(500);
   }
 };

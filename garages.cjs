@@ -10,6 +10,7 @@ const {
   freeBay,
   locationsData,
 } = require("./model.js");
+const lifecycle = require("./lifecycle.cjs");
 const file = "garages.local.json";
 const db = fs.existsSync(file)
   ? JSON.parse(fs.readFileSync(file))
@@ -54,7 +55,7 @@ function mutate(db, body, owner, send, commit) {
   if (!Number.isInteger(i) || !db[i]) return send(400);
   const g = structuredClone(db[i]),
     now = Date.now();
-  g.bookings = g.bookings.filter((b) => b.end > now);
+  lifecycle.initialize(g, now);
   let result = {};
   if (op === "publish") {
     if (!owner) return send(403);
@@ -66,8 +67,9 @@ function mutate(db, body, owner, send, commit) {
     )
       return send(400);
     g.price = data.price;
-    if (!validate(g)) return send(400);
+    if (!lifecycle.config(g, data) || !validate(g)) return send(400);
     for (const t of g.bookings) {
+      if (lifecycle.settled(t)) continue;
       const b = g.floors[t.floor]?.bays.find((b) => b.id === t.id);
       if (
         !b ||
@@ -76,6 +78,7 @@ function mutate(db, body, owner, send, commit) {
       )
         return send(409);
     }
+    g.floorEvents = g.floors.map((f, k) => g.floorEvents[k] || {});
     g.rev++;
   } else if (op === "book") {
     const { id, a, end, floor, attempt } = data;
@@ -100,7 +103,7 @@ function mutate(db, body, owner, send, commit) {
       !Number.isInteger(floor) ||
       !Number.isSafeInteger(a) ||
       !Number.isSafeInteger(end) ||
-      a < now ||
+      a < now - 30000 ||
       a > now + 366 * 86400000 ||
       (end - a) % 3600000 !== 0 ||
       end <= a ||
@@ -112,7 +115,13 @@ function mutate(db, body, owner, send, commit) {
       !b ||
       g.rev !== data.rev ||
       b.mode === "Walk-in" ||
-      !freeBay(b, g.bookings, a, end)
+      !lifecycle.capacityOK(g, floor, a, end, id, now) ||
+      !freeBay(
+        b,
+        g.bookings.filter((t) => !lifecycle.settled(t)),
+        a,
+        end,
+      )
     )
       return send(409);
     result = {
@@ -122,7 +131,9 @@ function mutate(db, body, owner, send, commit) {
       end,
       floor,
       num: b.num,
-      price: (g.price * (end - a)) / 3600000,
+      ...lifecycle.createTicket(g, data, now),
+      kind: b.kind,
+      price: (g.bookingRate * (end - a)) / 3600000,
       key: crypto.randomUUID(),
       attempt,
     };
@@ -130,24 +141,21 @@ function mutate(db, body, owner, send, commit) {
   } else if (op === "recover") {
     const t = g.bookings.find((t) => t.attempt && t.attempt === data.attempt);
     return t ? send(200, JSON.stringify(t)) : send(404);
-  } else if (op === "cancel")
-    g.bookings = g.bookings.filter((t) => t.key !== data.key);
-  else return send(400);
+  } else {
+    const [code, payload] = lifecycle.action(g, op, data, owner, now);
+    if (code) return send(code, JSON.stringify(payload ?? {}));
+    result = payload;
+  }
   const updated = db.slice();
   updated[i] = g;
   return commit(updated, result, i, g);
 }
 module.exports = (req, send) => {
-  const view = () =>
-    send(
-      200,
-      JSON.stringify(
-        db.map((g) => ({
-          ...g,
-          bookings: g.bookings.map(({ id, a, end }) => ({ id, a, end })),
-        })),
-      ),
-    );
+  require("./listing.cjs").appendLots(
+    db,
+    require("./services.cjs").approvedLocal(),
+  );
+  const view = () => send(200, JSON.stringify(lifecycle.snapshot(db)));
   if (req.method === "GET") return view();
   if (
     req.method !== "POST" ||

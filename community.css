@@ -1,0 +1,194 @@
+#civic {
+  font:
+    14px/1.5 Commissioner,
+    "Segoe UI",
+    sans-serif;
+  color: var(--text);
+  background: var(--panel);
+  padding: 22px;
+  border-radius: 22px;
+  width: min(580px, 95vw);
+  max-height: 90dvh;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  box-shadow: 0 12px 70px #10245528;
+}
+#civic::backdrop {
+  background: #070c1299;
+}
+#civic :is(input, select, button, textarea),
+.cvToast {
+  box-sizing: border-box;
+  font:
+    600 14px/1.4 Commissioner,
+    "Segoe UI",
+    sans-serif;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: 10px 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+#civic :is(button, summary),
+.cvToast {
+  cursor: pointer;
+}
+#civic button {
+  font-size: 13px;
+  border-radius: 22px;
+}
+#civic button:hover {
+  border-color: var(--accent);
+}
+#civic .cvNav,
+#civic .cvTitle,
+#civic .cvRow,
+#civic .cvToggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#civic .cvTitle {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+#civic h2,
+#civic h3 {
+  font-family: "Space Grotesk", "Segoe UI", sans-serif;
+  margin: 0;
+  letter-spacing: -0.45px;
+}
+#civic .cvClose {
+  font-size: 22px;
+  line-height: 1;
+  padding: 5px 10px;
+}
+#civic .cvNav {
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--rule);
+}
+#civic .cvNav button {
+  padding: 8px 11px;
+}
+#civic :is(.cvActive, .cvMain),
+button.cvToast {
+  color: white;
+  background: #1d4ed8;
+  border-color: transparent;
+}
+#civic article,
+#civic form {
+  background: var(--shade);
+  padding: 14px;
+  margin: 10px 0 15px;
+  border-radius: 16px;
+  border: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+#civic details form {
+  padding: 0;
+  border: 0;
+}
+#civic :is(article, form) .cvRow {
+  margin-top: 8px;
+}
+#civic :is(input:not([type="checkbox"]), select, textarea) {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+#civic #cv-route {
+  flex: 1;
+  margin-top: 0;
+}
+#civic label {
+  display: block;
+  color: var(--text);
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+#civic .cvToggle {
+  flex-wrap: nowrap;
+  cursor: pointer;
+}
+#civic .cvSub {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 6px 0 10px;
+}
+#civic .cvTag {
+  color: var(--accent);
+  background: var(--panel);
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+#civic .cvMessage,
+#cv-error:not(:empty) {
+  padding: 11px 15px;
+  border-radius: 12px;
+  color: #125830;
+  background: #dcfce7;
+}
+#cv-error:not(:empty) {
+  background: #fee2e2;
+  color: #881337;
+  margin-top: 10px;
+}
+#civic .cvScore {
+  background: #1d4ed8;
+  color: white;
+  padding: 20px;
+  border-radius: 18px;
+}
+#civic .cvScore strong {
+  display: block;
+  font:
+    700 30px "Space Grotesk",
+    sans-serif;
+}
+#civic img:not(.leaflet-tile) {
+  display: block;
+  max-width: 100%;
+  max-height: 245px;
+  border-radius: 8px;
+  margin-top: 6px;
+}
+#cv-hotspots {
+  height: 188px;
+  margin: 10px 0;
+  border-radius: 12px;
+}
+#civic[aria-busy="true"] [data-do]:not(.cvClose),
+#civic[aria-busy="true"] form {
+  opacity: 0.65;
+  pointer-events: none;
+}
+button.cvToast {
+  position: fixed;
+  bottom: 28px;
+  right: 18px;
+  z-index: 2000;
+  box-shadow: 0 4px 18px #1124474d;
+  max-width: 90vw;
+}
+@media (max-width: 480px) {
+  #civic {
+    padding: 14px;
+  }
+  #civic .cvNav {
+    gap: 4px;
+  }
+  #civic .cvNav button {
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+  #civic :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}

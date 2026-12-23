@@ -22,7 +22,8 @@ const desc = (id) =>
   (id[3] === "L" ? "Left" : "Right") +
   " · Section " +
   (+id[5] + 1);
-const age = (r) => Math.floor((stamp - r.at) / 60000) + " min ago";
+const age = (r) =>
+  Math.max(0, Math.floor((Date.now() - r.at) / 60000)) + " min ago";
 function info() {
   show(
     "ParkPune",
@@ -48,7 +49,18 @@ function focusRoad(k) {
 }
 const allowed = (k) =>
   !!(+$("day").value.slice(-2) % 2) === (k === "fc") ? "L" : "R";
+function mergedReports() {
+  const all = { ...reports };
+  for (const [id, r] of Object.entries(window.communityReports || {}))
+    if (r.at > Date.now() - 300000 && (!all[id] || r.at >= all[id].at))
+      all[id] = r;
+  return all;
+}
+window.addEventListener("community-reports", () => {
+  if (live) render();
+});
 function paint() {
+  const currentReports = mergedReports();
   lines.clearLayers();
   const z = map.getZoom(),
     width = z < 15 ? 3 : z < 17 ? 5 : 7;
@@ -72,7 +84,7 @@ function paint() {
     for (const side of ["L", "R"])
       for (let j = 0; j < 8; j++) {
         const id = k + "-" + side + "-" + j,
-          r = reports[id],
+          r = currentReports[id],
           h = +$("hour").value;
         const forecast = Math.max(
           0,
@@ -152,7 +164,7 @@ function render() {
         "</span>",
     )
     .join("");
-  const rows = Object.entries(reports)
+  const rows = Object.entries(mergedReports())
     .filter(([id]) => overview || id.startsWith(road))
     .sort((a, b) => b[1].at - a[1].at);
   $("status").innerHTML =
@@ -171,7 +183,7 @@ function render() {
     ? rows
         .map(
           ([id, r]) =>
-            `<button onclick="reportDialog('${id}')"><span style="color:${["#00ab7d", "#c99219", "#ee6565"][r.state]}">${states[r.state]}</span><small>${desc(id)} · ${age(r)}</small></button>`,
+            `<button onclick="reportDialog('${id}')"><span style="color:${["#00ab7d", "#c99219", "#ee6565"][r.state]}">${states[r.state]}</span><small>${desc(id)} · ${r.verified ? "Photo · " : ""}${age(r)}</small></button>`,
         )
         .join("")
     : "<p>" +
@@ -201,11 +213,11 @@ function reportDialog(id) {
       )
       .join(
         "",
-      )}</select></div><p id=detail></p><div class=row>${states.map((s, i) => '<button onclick="submitReport(' + i + ')"><i class=pulse style="background:' + colors[i] + '"></i>' + s + "</button>").join("")}<button onclick="submitReport(null)">Clear</button></div><small>Shared with everyone connected to this server. Only report when parked.</small><p id=error></p>`,
+      )}</select></div><p id=detail></p><div class=row>${states.map((s, i) => '<button onclick="submitReport(' + i + ')"><i class=pulse style="background:' + colors[i] + '"></i>' + s + "</button>").join("")}<button onclick="submitReport(null)">Clear</button></div><small>Shared within this demo. Only report when parked.</small><div class=row><button onclick="community('nearby',{section:$('place').value})">Ask for a photo</button><button onclick="community('issue',{section:$('place').value})">Report a problem</button></div><p id=error></p>`,
   );
   $("place").onchange = () => {
     const key = $("place").value,
-      r = reports[key];
+      r = mergedReports()[key];
     $("detail").textContent =
       (key.startsWith("fc") ? "Northbound" : "Southwestbound") +
       " · " +
@@ -306,7 +318,7 @@ resetView();
 icons();
 async function poll() {
   if (live && !document.hidden) await sync();
-  setTimeout(poll, 3000);
+  setTimeout(poll, location.hostname === "127.0.0.1" ? 3000 : 20000);
 }
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && live) sync();
