@@ -4,7 +4,7 @@
   "description": "",
   "scripts": {
     "test": "node check.cjs",
-    "start": "node server.cjs"
+    "start": "node --env-file-if-exists=.env.local server.cjs"
   },
   "repository": {
     "type": "git",
@@ -22,6 +22,7 @@
     "@playwright/test": "^1.66.1",
     "@vercel/blob": "^3.0.1",
     "esbuild": "^0.28.2",
+    "jose": "^6.3.1",
     "jsqr": "^1.4.0",
     "leaflet": "^1.9.4",
     "lucide": "^0.468.0",

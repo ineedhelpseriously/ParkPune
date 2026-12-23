@@ -57,7 +57,8 @@ module.exports = async (req, res) => {
       const { id, state } = req.body || {};
       if (
         typeof id !== "string" ||
-        !/^(fc|jm)-[LR]-[0-7]$/.test(id) ||
+        (!/^(fc|jm)-[LR]-[0-7]$/.test(id) &&
+          !require("../pune-spots.json").some((x) => x.id === id)) ||
         ![0, 1, 2, null].includes(state)
       )
         return send(400);

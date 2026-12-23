@@ -21,6 +21,11 @@ const files = [
   "hub.js",
   "hub.css",
   "studio-tools.js",
+  "auth.js",
+  "city.js",
+  "city.css",
+  "pune-spots.json",
+  "pune-places.json",
 ];
 const vendor = [
   "leaflet/dist/leaflet.js",

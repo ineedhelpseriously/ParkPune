@@ -89,12 +89,102 @@ function profile(m) {
     score: Math.min(100, Math.max(0, 80 + 4 * m.good - 25 * m.bad)),
   };
 }
-function run(db, b, owner = false) {
+// A public parking reference always comes from the server-side directory.
+let directory;
+function citySpot(id) {
+  if (id == null) return null;
+  if (!directory)
+    directory = new Map(require("./pune-spots.json").map((x) => [x.id, x]));
+  const spot = directory.get(id);
+  fail(
+    spot && [spot.lat, spot.lng].every(Number.isFinite),
+    "Select a mapped parking location.",
+  );
+  return {
+    id,
+    name: spot.name || "Parking " + id,
+    lat: spot.lat,
+    lng: spot.lng,
+  };
+}
+const severity = {
+  Safety: 5,
+  "Blocked entrance": 4,
+  "Wrong parking": 3,
+  "Broken barrier": 3,
+  "Broken charger": 3,
+  Overcharging: 2,
+  Other: 1,
+};
+function aggregate(issues, now) {
+  const groups = new Map();
+  for (const x of issues) {
+    if (x.stage === 3 || (!x.section && !x.spot)) continue;
+    const key = JSON.stringify([x.spot?.id || x.section, x.category]);
+    if (!groups.has(key)) {
+      let spot = x.spot;
+      if (!spot) {
+        const id = x.section,
+          [lat, lng] = segments[id.slice(0, 2)][+id[5]];
+        spot = {
+          name:
+            id.slice(0, 2).toUpperCase() +
+            " Road · " +
+            (id[3] === "L" ? "Left" : "Right") +
+            " · " +
+            (+id[5] + 1),
+          lat,
+          lng,
+        };
+      }
+      groups.set(key, {
+        city: spot.id ?? null,
+        section: x.section ?? null,
+        name: spot.name,
+        lat: spot.lat,
+        lng: spot.lng,
+        category: x.category,
+        route: x.route,
+        latest: 0,
+        authors: new Map(),
+      });
+    }
+    const group = groups.get(key),
+      days = (now - x.at) / 86400000;
+    const weight =
+      (days <= 1 ? 1 : days <= 7 ? 0.6 : 0.25) * (x.account ? 1 : 0.5);
+    group.latest = Math.max(group.latest, x.at);
+    group.authors.set(
+      x.author,
+      Math.max(group.authors.get(x.author) || 0, weight),
+    );
+  }
+  return [...groups.values()]
+    .map(({ authors, ...g }) => {
+      const weight = [...authors.values()]
+        .sort((a, b) => b - a)
+        .slice(0, 10)
+        .reduce((s, n) => s + n, 0);
+      // Round publication dates to the day in India.
+      const latest =
+        Math.floor((g.latest + 19800000) / 86400000) * 86400000 - 19800000;
+      return {
+        ...g,
+        latest,
+        count: authors.size,
+        score: Math.round(severity[g.category] * weight * 10) / 10,
+      };
+    })
+    .sort((a, b) => b.score - a.score || b.latest - a.latest);
+}
+function run(db, b, owner = false, uid = null) {
   fail(
     b && typeof b.user === "string" && /^[a-f0-9-]{36}$/i.test(b.user),
     "Open the site in a browser with local storage enabled.",
   );
-  const me = hash(b.user),
+  // uid is supplied by the authentication layer, never by the request body.
+  const account = typeof uid === "string" && !!uid;
+  const me = hash(account ? "firebase:" + uid : b.user),
     now = Date.now();
   const member = db.members[me] || {
     good: 0,
@@ -111,13 +201,13 @@ function run(db, b, owner = false) {
         canSee(target) &&
         target.image &&
         now - target.at <= 24 * 60 * minute,
-      "No photo is available for this device.",
+      "No photo is available for this profile.",
     );
     return { image: target.image };
   }
   if (b.op !== "list") {
     if (["ask", "answer", "issue"].includes(b.op))
-      fail(!member.suspended, "Posting is suspended for this device.");
+      fail(!member.suspended, "Posting is suspended for this profile.");
     switch (b.op) {
       case "ask": {
         fail(isSegment(b.section), "Select a street segment.");
@@ -150,7 +240,7 @@ function run(db, b, owner = false) {
             now - target.at < 10 * minute,
           "This request has expired or already has an answer.",
         );
-        fail(target.author !== me, "Another device must answer your request.");
+        fail(target.author !== me, "Another driver must answer your request.");
         fail([0, 1, 2].includes(b.state), "Select an availability level.");
         const checked =
           near(target.section, b.fix, now) &&
@@ -220,8 +310,9 @@ function run(db, b, owner = false) {
       }
       case "issue": {
         fail(
-          isSegment(b.section) || isSite(b.i),
-          "Select a garage or road segment.",
+          [isSegment(b.section), isSite(b.i), b.city != null].filter(Boolean)
+            .length === 1,
+          "Select one garage, parking location or road segment.",
         );
         fail(categories.includes(b.category), "Pick a category.");
         const isEV = b.category === "Broken charger";
@@ -248,7 +339,9 @@ function run(db, b, owner = false) {
           route,
           note: note(b.note || ""),
           i: pub ? null : b.i,
-          section: pub ? b.section : null,
+          section: isSegment(b.section) ? b.section : null,
+          spot: citySpot(b.city),
+          account,
           charger: isEV ? note(b.charger || "") : "",
           stage: 0,
           image: b.image ? proof(b.image) : undefined,
@@ -289,7 +382,12 @@ function run(db, b, owner = false) {
         (x) => x.at >= now - 24 * 60 * minute || x.reply?.flag === "pending",
       )
       .slice(0, 100);
-    db.issues = db.issues.slice(0, 120);
+    // Preserve open cases first within the bounded demo storage budget.
+    if (db.issues.length > 1000)
+      db.issues = db.issues
+        .filter((x) => x.stage !== 3)
+        .concat(db.issues.filter((x) => x.stage === 3))
+        .slice(0, 1000);
     let budget = 1050000;
     for (const x of [...db.asks, ...db.issues].sort(
       (x, y) => (y.reply?.at || y.at) - (x.reply?.at || x.at),
@@ -333,15 +431,15 @@ function run(db, b, owner = false) {
         },
       };
     });
-  const issues = db.issues
-    .filter(canSee)
-    .map(({ author, image, ...rest }) => ({
-      ...rest,
-      mine: author === me,
-      proof: !!image && now - rest.at < 24 * 60 * minute,
-    }));
+  const issues = db.issues.filter(canSee).map(({ author, image, ...rest }) => ({
+    ...rest,
+    mine: author === me,
+    proof: !!image && now - rest.at < 24 * 60 * minute,
+  }));
   return {
     owner: !!owner,
+    account,
+    hotspots: aggregate(db.issues, now),
     now,
     segments,
     categories,

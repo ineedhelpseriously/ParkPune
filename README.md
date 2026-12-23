@@ -1,4 +1,13 @@
-# ParkPune • Shivajinagar
+# ParkPune • Pune city
+
+The home screen maps 155 parking sites in the OpenStreetMap Pune City Subdistrict extract, with 197 searchable area and destination records. Choose **Drive mode** while parked to follow GPS and update nearby results. Selecting a pin or dragging pauses tracking. Google Maps opens external driving directions to an approximate point. Check entrances, signs and access before parking. Availability is unknown unless someone reports it in the last five minutes. The **FC & JM · Book** button opens the separate garage and curb pilot.
+
+[Issue map](https://parkpune.vercel.app/?tool=pmc) groups unresolved observations by place and category. Sign in with Google before submitting to track reports across devices. Guest history stays separate. Only the private studio session can update cases or export reports. Open the private studio, follow Driver map, then Issues to print or download a CSV when cases exist. Review the suggested destination and jurisdiction manually. Data includes places with unknown access and the Pune City subdistrict is not an official PMC service boundary. No report is forwarded automatically.
+
+Priority uses category severity (1–5), time decay (100% up to one day, 60% up to seven days, 25% thereafter) and verification (guest half weight). Only the strongest report per profile, up to ten distinct profiles per group, contributes. These are prototype settings and do not represent PMC policy.
+
+**Data and licensing.** [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Both pune-spots.json and pune-places.json are available under ODbL. Run node import-city.cjs manually for a fresh Overpass extract from relation 10351626. The snapshot date is recorded in pune-places.json. Unnamed sites use nearby place labels. Known restricted sites are filtered out, customer-only sites are flagged. No API key is needed for navigation. See [Firebase setup](FIREBASE.md) for configuring Google sign-in on a new deployment.
+
 
 [Live website](https://parkpune.vercel.app/) · [Garage studio preview](https://parkpune.vercel.app/admin.html)
 

@@ -1,4 +1,4 @@
-// Device-local identity scopes the demo inbox. No names, emails or precise user coordinates are stored on the server.
+// Verified accounts and device-local guests have distinct inboxes. No names, emails or precise user coordinates are stored on the server.
 (() => {
   const ui = document.createElement("dialog");
   ui.id = "civic";
@@ -64,7 +64,8 @@
     " · " +
     (+id[5] + 1);
   const point = (id) => data.segments[id.slice(0, 2)][+id[5]];
-  const locationLabel = (x) => (x.section ? street(x.section) : site(x.i));
+  const locationLabel = (x) =>
+    x.spot ? escape(x.spot.name) : x.section ? street(x.section) : site(x.i);
   const names = ["Available", "Limited", "Full"];
   const option = (v, text, on) =>
     '<option value="' +
@@ -125,24 +126,50 @@
     }
     return identity;
   }
+  let generation = 0;
+  window.communityReset = () => {
+    generation++;
+    data = null;
+    fix = null;
+    context = {};
+    message = "";
+    ui.close();
+    ui.replaceChildren();
+    ui.dataset.alerts = 0;
+    document.querySelectorAll(".cvToast").forEach((el) => el.remove());
+    document
+      .querySelectorAll("[data-community-alerts]")
+      .forEach((el) => (el.hidden = true));
+  };
   async function request(op, fields = {}) {
+    const previous = generation;
     const response = await fetch("/community", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "x-room": location.hash.slice(1),
         "x-studio": location.hash.slice(1),
+        ...(await window.parkAuth.headers()),
       },
       body: JSON.stringify({ op, user: user(), ...fields }),
       signal: AbortSignal.timeout(15000),
     });
     const result = await response.json().catch(() => ({}));
+    if (previous !== generation)
+      throw Error("Your profile changed. Please reopen Community.");
     if (!response.ok)
       throw Error(
         result.error || "Unable to sync. Please refresh and try again.",
       );
     if (op === "proof") return result;
     data = result;
+    data.hotspots ??= [];
+    if (
+      JSON.stringify(window.communityHotspots) !== JSON.stringify(data.hotspots)
+    ) {
+      window.communityHotspots = data.hotspots;
+      window.dispatchEvent(new Event("community-hotspots"));
+    }
     if (
       JSON.stringify(window.communityReports) !== JSON.stringify(data.reports)
     ) {
@@ -287,7 +314,7 @@
                       button("Remove", "reject", x.id)
                     : "") +
                   button(
-                    r.suspended ? "Restore access" : "Suspend device",
+                    r.suspended ? "Restore access" : "Suspend profile",
                     r.suspended ? "restore" : "suspend",
                     x.id,
                   )
@@ -356,8 +383,22 @@
       "</form>"
     );
   }
+  const mappedOption = (x, on = false) =>
+    option(
+      "city:" + x.id,
+      x.name + " · " + x.lat.toFixed(4) + ", " + x.lng.toFixed(4),
+      on,
+    );
   function issue() {
-    const initial = context.section || "" + (context.i ?? 0);
+    const initial = context.city
+      ? "city:" + context.city
+      : context.section || "" + (context.i ?? 0);
+    const spots = window.puneSpots || [];
+    const selected = spots.find((x) => x.id === context.city);
+    if (context.city && !selected)
+      return note(
+        "Reload the city map, then select the parking location again.",
+      );
     return (
       "<form id=cv-issue>" +
       label(
@@ -374,6 +415,12 @@
             .join("") +
           "</select>",
       ) +
+      (spots.length
+        ? label(
+            "Search Pune parking",
+            '<input type=search id=cv-spotSearch placeholder="Find a parking location">',
+          )
+        : "") +
       label(
         "Where did it happen?",
         "<select name=place>" +
@@ -381,6 +428,16 @@
             .map((l, i) => option(i, l.name, initial === String(i)))
             .join("") +
           sectionOptions(initial) +
+          (selected ? mappedOption(selected, true) : "") +
+          (spots.length
+            ? '<optgroup id=cv-places label="Pune parking">' +
+              spots
+                .filter((x) => x !== selected)
+                .slice(0, 60)
+                .map((x) => mappedOption(x))
+                .join("") +
+              "</optgroup>"
+            : "") +
           "</select>",
       ) +
       (context.charger ? note("Charger · " + escape(context.charger)) : "") +
@@ -390,7 +447,10 @@
       ) +
       photoField(false) +
       note(
-        "This pilot routes cases to in-app inboxes. No external authority is contacted.",
+        (data.account
+          ? "This report will be tracked in your account."
+          : "Guest report · Track it on this browser.") +
+          " For city and street reports, the place, issue type and date appear in the public map summary. Avoid personal details. No authority is contacted automatically.",
       ) +
       row(
         "<button class=cvMain>Submit issue</button>" +
@@ -450,7 +510,7 @@
       .sort((x, y) => y.updated - x.updated);
     const byPlace = new Map();
     for (const x of items) {
-      const k = locationLabel(x);
+      const k = x.spot?.id || x.section || x.i;
       byPlace.set(k, { item: x, count: (byPlace.get(k)?.count || 0) + 1 });
     }
     const hotspots = Array.from(byPlace.values()).sort(
@@ -478,8 +538,10 @@
       ) +
       note(
         data.owner
-          ? "Staff view · Case remarks are visible on the reporting device."
-          : "Reports from this device only. Status updates appear here.",
+          ? "Staff view · Case updates are visible to the reporter."
+          : data.account
+            ? "Your account reports and status history."
+            : "Your guest reports on this browser. Account reports are kept separately.",
       ) +
       (hotspots.length
         ? "<div id=cv-hotspots></div>" +
@@ -498,7 +560,7 @@
     if (!get("hotspots") || !ui.open || chart) return;
     chart = L.map(get("hotspots"), {
       scrollWheelZoom: false,
-      zoomControl: false,
+      zoomControl: true,
     });
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
@@ -506,20 +568,187 @@
         '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
     }).addTo(chart);
     const pts = items
-      .filter(({ item: x }) => x.section || lots[x.i])
-      .map(({ item: x, count }) => {
-        const l = x.section ? point(x.section) : [lots[x.i].lat, lots[x.i].lng];
+      .filter(({ item: x }) => x.spot || x.section || lots[x.i])
+      .map(({ item: x, count, score, category }) => {
+        const l = x.spot
+          ? [x.spot.lat, x.spot.lng]
+          : x.section
+            ? point(x.section)
+            : [lots[x.i].lat, lots[x.i].lng];
         L.circleMarker(l, {
-          radius: 8 + Math.sqrt(count) * 5,
+          radius: Math.min(26, 7 + Math.sqrt(score ?? count) * 4),
           weight: 2,
-          color: count >= 3 ? "#ca3838" : "#1455ce",
+          color: score ? rankColor(score) : count >= 3 ? "#ca3838" : "#1455ce",
           fillOpacity: 0.48,
         })
-          .bindTooltip(locationLabel(x) + " × " + count)
+          .bindTooltip(
+            locationLabel(x) +
+              (score
+                ? " · " + escape(category) + " · Priority " + score
+                : " × " + count),
+          )
           .addTo(chart);
         return l;
       });
     if (pts.length) chart.fitBounds(pts, { padding: [25, 25], maxZoom: 16 });
+  }
+
+  const dayLabel = (t) =>
+    new Date(t).toLocaleDateString("en-IN", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      timeZone: "Asia/Kolkata",
+    });
+  const rankColor = (s) =>
+    s >= 4 ? "#dc2626" : s >= 2 ? "#b45309" : "#245aca";
+  const mapsURL = (h) =>
+    "https://www.google.com/maps/search/?api=1&query=" + h.lat + "," + h.lng;
+  const methodology =
+    "Safety 5 · Blocked entrance 4 · Wrong parking or broken barrier 3 · Overcharging 2 · Other 1. Each profile counts once per place and category. Reports through 24 hours get full weight, through 7 days 60%, then 25%. Guests count half. Up to 10 strongest contributions count toward each score.";
+  function pmc() {
+    const entries = data.hotspots;
+    if (entries.length && window.L) {
+      const pins = new Map();
+      for (const h of entries) {
+        const key = h.lat + "," + h.lng;
+        if (!pins.has(key))
+          pins.set(key, {
+            item: { spot: h },
+            score: h.score,
+            count: h.count,
+            category: h.category,
+          });
+      }
+      requestAnimationFrame(() => plot([...pins.values()]));
+    }
+    return (
+      "<div class=cvRow><h3>Pune parking issues</h3><span class=cvTag>" +
+      entries.length +
+      " groups</span></div>" +
+      note(
+        "Open community reports at mapped parking locations and curbs. Pins show approximate sites. Access, jurisdiction and reports need review.",
+      ) +
+      (entries.length
+        ? "<div id=cv-hotspots class=cvPuneMap></div>" +
+          note(
+            "Highest priority at each pin · Red 4+ · Amber 2–3.9 · Blue under 2",
+          )
+        : note("No unresolved public reports.")) +
+      "<details><summary>How priority works</summary>" +
+      note(methodology) +
+      "</details>" +
+      (data.owner && entries.length
+        ? row(
+            button("Print PMC report", "print", "", "cvMain") +
+              button("Download CSV", "csv"),
+          ) +
+          note(
+            "Review before sharing with Pune Municipal Corporation. Nothing is sent automatically.",
+          )
+        : "") +
+      entries
+        .map(
+          (h) =>
+            "<article><div class=cvRow><b>" +
+            escape(h.name) +
+            '</b><span class=cvTag style="color:white;background:' +
+            rankColor(h.score) +
+            '">Priority ' +
+            h.score +
+            "</span></div>" +
+            note(
+              escape(h.category) +
+                " · " +
+                h.count +
+                " profile" +
+                (h.count === 1 ? "" : "s") +
+                " · Latest " +
+                dayLabel(h.latest),
+            ) +
+            '<a class=cvMaps target="_blank" rel="noreferrer" href="' +
+            mapsURL(h) +
+            '">View on Google Maps ↗</a></article>',
+        )
+        .join("") +
+      button("Report an issue", "issue")
+    );
+  }
+  function exportReport(print) {
+    if (!data.owner || !data.hotspots.length) return;
+    const headings = [
+      "Place",
+      "Latitude",
+      "Longitude",
+      "Issue",
+      "Suggested desk",
+      "Profiles",
+      "Score",
+      "Latest (IST)",
+      "Map",
+    ];
+    const rows = data.hotspots.map((h) => [
+      h.name,
+      h.lat,
+      h.lng,
+      h.category,
+      h.route,
+      h.count,
+      h.score,
+      dayLabel(h.latest),
+      mapsURL(h),
+    ]);
+    if (print) {
+      // Print an isolated document containing only the same public columns as the CSV.
+      const tab = window.open("", "_blank");
+      if (!tab) throw Error("Allow pop-ups to open the printable report.");
+      tab.opener = null;
+      tab.document.title = "ParkPune · PMC parking report";
+      tab.document.body.innerHTML =
+        "<style>@page{size:A4 landscape;margin:14mm}body{font:14px/1.45 system-ui;color:#152540;padding:12px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border-bottom:1px solid #bbb;text-align:left;padding:7px}tr{break-inside:avoid}th{background:#f0f3fa}button{padding:10px 18px;float:right}@media print{button{display:none}}</style><button>Print / Save PDF</button><strong>ParkPune · " +
+        dayLabel(data.now) +
+        "</strong><h1>Unresolved parking issues in Pune</h1><p>Prepared for Pune Municipal Corporation · " +
+        rows.length +
+        " groups · Community observations, pending verification. Please assess jurisdiction and refer traffic issues to the appropriate desk.</p><table><thead><tr>" +
+        headings.map((h) => "<th>" + h + "</th>").join("") +
+        "</tr></thead><tbody>" +
+        rows
+          .map(
+            (r) =>
+              "<tr>" +
+              r
+                .slice(0, -1)
+                .map((v) => "<td>" + escape(v) + "</td>")
+                .join("") +
+              '<td><a rel="noreferrer" href="' +
+              r.at(-1) +
+              '">Map</a></td></tr>',
+          )
+          .join("") +
+        "</tbody></table><p>" +
+        methodology +
+        "</p><p>Approximate parking positions © OpenStreetMap contributors · openstreetmap.org/copyright · ODbL. Excludes private garage cases, notes, photos and personal details.</p>";
+      tab.document.querySelector("button").onclick = () => tab.print();
+      return;
+    }
+    const cell = (v) => {
+      let s = String(v).replace(/[\r\n\t]/g, " ");
+      if (/^\s*[=+@-]/.test(s)) s = "'" + s;
+      return '"' + s.replaceAll('"', '""') + '"';
+    };
+    const csv = [headings, ...rows]
+      .map((row) => row.map(cell).join(","))
+      .join("\r\n");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(
+      new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }),
+    );
+    link.download =
+      "ParkPune-PMC-" +
+      new Date(data.now + 19800000).toISOString().slice(0, 10) +
+      ".csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 2000);
   }
   function points() {
     const p = data.profile;
@@ -543,7 +772,9 @@
         "Earn 10 points for a fresh photo and nearby GPS check. Unlock Trusted scout at three checks and Road captain at ten. Rejected answers lose points, carry less weight and expire sooner. Three rejections suspend posting.",
       ) +
       note(
-        "Your score and inbox belong to this browser. Clearing site data removes your access.",
+        data.account
+          ? "Your score and inbox belong to your account."
+          : "Your guest score and inbox belong to this browser. Clearing site data removes your access.",
       ) +
       row(
         button("Find requests", "nearby", "", "cvMain") +
@@ -563,12 +794,13 @@
       );
     return (
       note(
-        "Flagged replies are removed from live availability during review. Suspend affects posting on this device profile only.",
+        "Flagged replies are removed from live availability during review. Suspend affects posting on the selected profile only.",
       ) + (answers.map(taskCard).join("") || note("No replies to review."))
     );
   }
-  const pages = { issue, nearby, points, answer, inbox, moderation };
+  const pages = { issue, nearby, points, answer, inbox, moderation, pmc };
   const titles = {
+    pmc: "Issue map",
     issue: "Report an issue",
     nearby: "Street checks",
     points: "My reputation",
@@ -588,6 +820,7 @@
       "nearby",
       "issue",
       "inbox",
+      "pmc",
       "points",
       ...(data.owner ? ["moderation"] : []),
     ];
@@ -604,6 +837,7 @@
               nearby: "Street",
               issue: "Report",
               inbox: "Inbox",
+              pmc: "Issue map",
               points: "Points",
               moderation: "Review",
             }[k],
@@ -630,6 +864,22 @@
       get("route").onchange = (e) => {
         routeFilter = e.target.value;
         draw();
+      };
+    if (get("spotSearch"))
+      get("spotSearch").oninput = (e) => {
+        const query = e.target.value.toLowerCase().trim();
+        const places = get("places");
+        places.innerHTML =
+          (window.puneSpots || [])
+            .filter((x) =>
+              (x.name + " " + x.area).toLowerCase().includes(query),
+            )
+            .slice(0, 60)
+            .map((x) => mappedOption(x))
+            .join("") || "<option disabled>No matching places</option>";
+        const select = places.parentElement;
+        if (query) select.selectedIndex = -1;
+        select.required = true;
       };
     if (get("photo"))
       get("photo").onchange = async (e) => {
@@ -683,6 +933,8 @@
     if (!action) return;
     const { do: k, id } = action.dataset;
     if (k === "close") return ui.close();
+    if (k === "print" || k === "csv")
+      return attempt(() => exportReport(k === "print"));
     attempt(async () => {
       if (Object.hasOwn(pages, k)) {
         mode = k;
@@ -725,7 +977,7 @@
           !confirm(
             k === "restore"
               ? "Restore posting access?"
-              : "Suspend posting for this device?",
+              : "Suspend posting for this profile?",
           )
         )
           return;
@@ -765,7 +1017,8 @@
         await request("issue", {
           ...proof,
           category: v.category,
-          section: i === null ? v.place : null,
+          city: v.place.startsWith("city:") ? v.place.slice(5) : null,
+          section: i === null && !v.place.startsWith("city:") ? v.place : null,
           i,
           note: v.note,
           charger: i === context.i ? String(context.charger ?? "") : "",
@@ -805,7 +1058,9 @@
           ((mode === "nearby" &&
             JSON.stringify(old.asks) !== JSON.stringify(data.asks)) ||
             (mode === "inbox" &&
-              JSON.stringify(old.issues) !== JSON.stringify(data.issues)))
+              JSON.stringify(old.issues) !== JSON.stringify(data.issues)) ||
+            (mode === "pmc" &&
+              JSON.stringify(old.hotspots) !== JSON.stringify(data.hotspots)))
         ) {
           const section = ui.querySelector("[name=section]")?.value;
           if (section) context.section = section;

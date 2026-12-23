@@ -18,6 +18,7 @@ function serve(req, res) {
   };
   res.setHeader("Cache-Control", "no-store");
   const path = req.url.split("?")[0].slice(1) || "index.html";
+  if (path === "api/auth") return require("./api/auth.js")(req, res);
   if (Object.hasOwn(generated, path)) {
     res.setHeader("Content-Type", "text/javascript");
     return send(200, generated[path]);
@@ -25,9 +26,12 @@ function serve(req, res) {
   if (files.includes(path) && fs.existsSync(path) && req.method === "GET") {
     res.setHeader(
       "Content-Type",
-      { js: "text/javascript", css: "text/css", html: "text/html" }[
-        path.split(".").pop()
-      ] + "; charset=utf-8",
+      {
+        json: "application/json",
+        js: "text/javascript",
+        css: "text/css",
+        html: "text/html",
+      }[path.split(".").pop()] + "; charset=utf-8",
     );
     return send(200, fs.readFileSync(path));
   }
@@ -62,7 +66,8 @@ function serve(req, res) {
       const { id, state } = JSON.parse(buf);
       if (
         typeof id !== "string" ||
-        !/^(fc|jm)-[LR]-[0-7]$/.test(id) ||
+        (!/^(fc|jm)-[LR]-[0-7]$/.test(id) &&
+          !require("./pune-spots.json").some((x) => x.id === id)) ||
         ![0, 1, 2, null].includes(state)
       )
         return send(400);

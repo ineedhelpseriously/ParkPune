@@ -59,6 +59,8 @@ async function operations(op = "list", fields = {}) {
 }
 function toolsMenu() {
   const items = [
+    ["map", "Pune map", "enterCity()"],
+    ["map-pinned", "PMC issue map", "community('pmc')"],
     ["map-pin", "Near me", "locateUser()"],
     ["car", "My car", "myCar()"],
     ["ticket", "My bookings", "tickets()"],
@@ -67,7 +69,11 @@ function toolsMenu() {
     ["calendar-range", "Monthly passes", "passes()"],
     ["messages-square", "Nearby requests", "community('nearby')"],
     ["award", "Points & badges", "community('points')"],
-    ["flag", "Report an issue", "community('issue',{i:activeSite})"],
+    [
+      "flag",
+      "Report an issue",
+      "window.cityMode?cityIssue():community('issue',{i:activeSite})",
+    ],
     ["inbox", "Issue inbox", "community('inbox')"],
     ["badge-indian-rupee", "Payment disputes", "openDispute()"],
     ["info", "About ParkPune", "info()"],
@@ -133,6 +139,11 @@ function navigateLink(l) {
   );
 }
 async function locateUser() {
+  if (window.cityMode) {
+    modal.close();
+    if (driving === null) toggleDrive();
+    return;
+  }
   try {
     me = await geo();
     if (positionPin) positionPin.remove();
@@ -150,7 +161,9 @@ async function locateUser() {
     refreshLots();
     if (map.distance(me, [18.52, 73.842]) > 5000)
       positionPin
-        .bindPopup("Outside the pilot area. Choose Overview to return to Pune.")
+        .bindPopup(
+          "Outside the booking pilot. Choose Pune map for nearby parking.",
+        )
         .openPopup();
   } catch (e) {
     searchPune();
@@ -158,6 +171,7 @@ async function locateUser() {
   }
 }
 function searchPune() {
+  if (window.cityMode) return citySearch();
   openHub(
     "Find parking",
     `<div class=row><input id=term type=search placeholder="Road, garage or landmark" aria-label="Search pilot area"><button onclick="locateUser()">${hubIcon("locate-fixed")} Near me</button></div><p>Shivajinagar pilot · Straight-line distances with location enabled</p><div id=matchesList></div>`,
@@ -213,6 +227,7 @@ function goStreet(k, lat, lng) {
   if (lat) map.setView([lat, lng], 17);
 }
 function goLot(i, ev = false) {
+  window.exitCity?.();
   if (!garages[i])
     return hubMessage("Garage inventory has not loaded. Try again.");
   choice = ev ? "ev" : "all";
@@ -325,6 +340,11 @@ function myCar() {
   );
   $("showCar").onclick = () => {
     modal.close();
+    if (window.cityMode) {
+      stopDrive();
+      cityFocus = null;
+      cityNote = "";
+    }
     map.setView([c.lat, c.lng], 18);
   };
   $("clearCar").onclick = () => {
@@ -379,6 +399,7 @@ function drawChargers() {
   icons();
 }
 async function chargers() {
+  window.exitCity?.();
   choice = "ev";
   $("bayKind").value = "EV";
   refreshLots();
@@ -640,7 +661,7 @@ trackCar();
 setInterval(trackCar, 10000);
 addEventListener("load", () => {
   const tool = new URLSearchParams(location.search).get("tool");
-  if (["inbox", "moderation", "nearby", "issue"].includes(tool))
+  if (["inbox", "moderation", "nearby", "issue", "pmc"].includes(tool))
     community(tool);
 });
 setInterval(() => {

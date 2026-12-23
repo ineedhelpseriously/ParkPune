@@ -15,7 +15,18 @@ module.exports = async (req, res) => {
     Boolean(process.env.STUDIO_KEY) &&
     req.headers["x-studio"] === process.env.STUDIO_KEY.trim();
   try {
-    return res.status(200).json(await runCloud(name, req.body, owner));
+    return res
+      .status(200)
+      .json(
+        await runCloud(
+          name,
+          req.body,
+          owner,
+          name === "community"
+            ? await require("../auth.cjs").identify(req)
+            : null,
+        ),
+      );
   } catch (e) {
     if (/blob|etag|precondition/i.test(e.message))
       return res

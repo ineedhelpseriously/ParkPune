@@ -20,7 +20,29 @@
     rel="stylesheet"
     href="booking.css"
   /><link rel="stylesheet" href="hub.css" />
-  <body class="driver">
+  <link rel="stylesheet" href="city.css" />
+  <body class="driver city">
+    <div id="cityTop">
+      <button class="cityLogo" onclick="enterCity()"><b>P</b>ParkPune</button
+      ><button id="citySearch" onclick="citySearch()">
+        <i data-lucide="search"></i>Search Pune</button
+      ><button
+        onclick="community('pmc')"
+        aria-label="PMC issue map"
+        title="PMC issues"
+      >
+        <i data-lucide="map-pinned"></i><span>Issues</span></button
+      ><button
+        onclick="community('inbox')"
+        aria-label="My reports"
+        title="My reports"
+      >
+        <i data-lucide="inbox"></i><span>My reports</span></button
+      ><button type="button" data-park-auth>Google sign-in</button
+      ><button onclick="toolsMenu()" title="Services">
+        <i data-lucide="layout-grid"></i>
+      </button>
+    </div>
     <header>
       <div class="row">
         <b class="logo">P</b>
@@ -50,6 +72,7 @@
       <button id="theme" title="Toggle color theme"></button>
     </header>
     <div id="services">
+      <button onclick="enterCity()">Pune map</button>
       <button onclick="searchPune()" class="seek">
         <i data-lucide="search"></i>Find a destination
       </button>
@@ -75,6 +98,14 @@
       <aside>
         <div id="scene">
           <div id="map"></div>
+          <div id="cityDrive">
+            <button id="follow" onclick="toggleDrive()">
+              <i data-lucide="navigation"></i>Drive mode</button
+            ><button onclick="showPilot()">FC &amp; JM · Book</button
+            ><button onclick="enterCity()" title="Recenter Pune">
+              <i data-lucide="scan"></i>
+            </button>
+          </div>
           <div class="switch">
             <button id="home"><i data-lucide="scan"></i>Overview</button
             ><button id="fc">FC Road</button><button id="jm">JM Road</button>
@@ -135,6 +166,7 @@
           </select>
         </div>
       </aside>
+      <section id="cityPanel"></section>
       <section id="desk" aria-label="Selected parking floor">
         <p>Loading parking layout…</p>
       </section>
@@ -148,6 +180,8 @@
     <script src="driver.js"></script>
     <script src="hub.js"></script>
     <script src="booking.js"></script>
+    <script src="auth.js"></script>
+    <script src="city.js"></script>
     <script src="community.js"></script>
   </body>
 </html>

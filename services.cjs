@@ -11,8 +11,8 @@ function localDB(name) {
     ? JSON.parse(fs.readFileSync(file))
     : service(name).seed();
 }
-function done(db, kind, body, owner, save) {
-  const result = service(kind).run(db, body, owner);
+function done(db, kind, body, owner, save, uid) {
+  const result = service(kind).run(db, body, owner, uid);
   if (!["list", "proof"].includes(body.op)) return save(db, result);
   return result;
 }
@@ -26,8 +26,10 @@ function serveLocal(req, send, name) {
   let raw = "";
   req.setEncoding("utf8");
   req.on("data", (part) => (raw += part));
-  req.on("end", () => {
+  req.on("end", async () => {
     try {
+      const uid =
+        name === "community" ? await require("./auth.cjs").identify(req) : null;
       const result = done(
         localDB(name),
         name,
@@ -39,6 +41,7 @@ function serveLocal(req, send, name) {
           fs.renameSync(file + ".tmp", file);
           return res;
         },
+        uid,
       );
       send(200, JSON.stringify(result));
     } catch (e) {
@@ -53,22 +56,29 @@ async function load(name) {
   });
   return item ? await new Response(item.stream).json() : service(name).seed();
 }
-async function runCloud(name, body, owner) {
+async function runCloud(name, body, owner, uid) {
   const path = name + ".json";
   const write = !["list", "proof"].includes(body.op);
   const meta = write ? await head(path).catch(() => null) : null;
   const db = await load(name);
-  return done(db, name, body, owner, async (state, result) => {
-    await put(path, JSON.stringify(state), {
-      access: "private",
-      contentType: "application/json",
-      addRandomSuffix: false,
-      allowOverwrite: !!meta,
-      ...(meta ? { ifMatch: meta.etag } : {}),
-    });
-    if (name === "operations") expires = 0;
-    return result;
-  });
+  return done(
+    db,
+    name,
+    body,
+    owner,
+    async (state, result) => {
+      await put(path, JSON.stringify(state), {
+        access: "private",
+        contentType: "application/json",
+        addRandomSuffix: false,
+        allowOverwrite: !!meta,
+        ...(meta ? { ifMatch: meta.etag } : {}),
+      });
+      if (name === "operations") expires = 0;
+      return result;
+    },
+    uid,
+  );
 }
 // Cache only the public directory. All writes still read fresh data.
 let directory,

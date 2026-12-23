@@ -192,3 +192,18 @@ button.cvToast {
     font-size: 16px;
   }
 }
+
+#cv-hotspots.cvPuneMap {
+  height: clamp(230px, 38vh, 340px);
+}
+#civic .cvMaps {
+  color: var(--accent);
+  font-weight: 600;
+}
+#civic details {
+  margin: 12px 0;
+}
+#civic .cvRow button[data-do="print"] {
+  background: var(--accent);
+  color: #fff;
+}

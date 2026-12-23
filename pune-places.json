@@ -1,0 +1,994 @@
+{
+  "source": {
+    "timestamp_osm_base": "2026-12-23T13:57:13Z",
+    "timestamp_areas_base": "2026-12-23T13:08:35Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "places": [
+    {
+      "name": "Katraj",
+      "lat": 18.4536792,
+      "lng": 73.8563196
+    },
+    {
+      "name": "Sahakar Nagar",
+      "lat": 18.4900796,
+      "lng": 73.8475301
+    },
+    {
+      "name": "Ganeshnagar",
+      "lat": 18.5046443,
+      "lng": 73.8355304
+    },
+    {
+      "name": "Dattawadi",
+      "lat": 18.5006978,
+      "lng": 73.8430106
+    },
+    {
+      "name": "Municipal Colony",
+      "lat": 18.508672,
+      "lng": 73.8548699
+    },
+    {
+      "name": "Swargate",
+      "lat": 18.501038,
+      "lng": 73.8584968
+    },
+    {
+      "name": "Lokmanya Nagar",
+      "lat": 18.5052305,
+      "lng": 73.8461938
+    },
+    {
+      "name": "Navi Peth",
+      "lat": 18.50927,
+      "lng": 73.84415
+    },
+    {
+      "name": "Ganesh Peth",
+      "lat": 18.5154218,
+      "lng": 73.8647366
+    },
+    {
+      "name": "Kasba Peth",
+      "lat": 18.5219113,
+      "lng": 73.8582677
+    },
+    {
+      "name": "Ashoknagar",
+      "lat": 18.5329934,
+      "lng": 73.8427674
+    },
+    {
+      "name": "Mandalay Lines",
+      "lat": 18.5494884,
+      "lng": 73.8424051
+    },
+    {
+      "name": "Aundh",
+      "lat": 18.5618834,
+      "lng": 73.8101957
+    },
+    {
+      "name": "Khadki",
+      "lat": 18.5629737,
+      "lng": 73.8391507
+    },
+    {
+      "name": "Sarbatwala Chowk",
+      "lat": 18.5147207,
+      "lng": 73.8769249
+    },
+    {
+      "name": "Pune University Teachers Quarters",
+      "lat": 18.5525103,
+      "lng": 73.8216625
+    },
+    {
+      "name": "Pune Junction",
+      "lat": 18.5288773,
+      "lng": 73.8744146
+    },
+    {
+      "name": "Phulenagar",
+      "lat": 18.5585335,
+      "lng": 73.8775045
+    },
+    {
+      "name": "Sangamwadi",
+      "lat": 18.5409571,
+      "lng": 73.8642171
+    },
+    {
+      "name": "Wanawadi",
+      "lat": 18.4883683,
+      "lng": 73.8986672
+    },
+    {
+      "name": "Mundhwa",
+      "lat": 18.5343218,
+      "lng": 73.9298264
+    },
+    {
+      "name": "Renault Fatimanagar",
+      "lat": 18.5060978,
+      "lng": 73.9014122
+    },
+    {
+      "name": "Pune Cantonment",
+      "lat": 18.5109073,
+      "lng": 73.8851018
+    },
+    {
+      "name": "Narayan Peth",
+      "lat": 18.5155793,
+      "lng": 73.8510765
+    },
+    {
+      "name": "Fatima Nagar",
+      "lat": 18.5045098,
+      "lng": 73.902129
+    },
+    {
+      "name": "Deccan Gymkhana",
+      "lat": 18.5158926,
+      "lng": 73.84116
+    },
+    {
+      "name": "Ghorpuri",
+      "lat": 18.5268544,
+      "lng": 73.9000956
+    },
+    {
+      "name": "Budhwar Peth",
+      "lat": 18.5175599,
+      "lng": 73.858037
+    },
+    {
+      "name": "Gultekdi",
+      "lat": 18.4938936,
+      "lng": 73.8676329
+    },
+    {
+      "name": "Model Colony",
+      "lat": 18.5314302,
+      "lng": 73.8374513
+    },
+    {
+      "name": "Pashan",
+      "lat": 18.5386704,
+      "lng": 73.7952542
+    },
+    {
+      "name": "Bavdhan",
+      "lat": 18.5209541,
+      "lng": 73.7780873
+    },
+    {
+      "name": "Nal Stop",
+      "lat": 18.5086644,
+      "lng": 73.8310019
+    },
+    {
+      "name": "Paud Phata",
+      "lat": 18.5061568,
+      "lng": 73.8256238
+    },
+    {
+      "name": "Shivajinagar",
+      "lat": 18.5325915,
+      "lng": 73.8513115
+    },
+    {
+      "name": "Datta nagar Chowk",
+      "lat": 18.4497616,
+      "lng": 73.8497146
+    },
+    {
+      "name": "Krushna Nagar",
+      "lat": 18.4739189,
+      "lng": 73.9178308
+    },
+    {
+      "name": "Warje",
+      "lat": 18.4820444,
+      "lng": 73.8001705
+    },
+    {
+      "name": "Sharad Nagar",
+      "lat": 18.5367118,
+      "lng": 73.9461812
+    },
+    {
+      "name": "Dhanori",
+      "lat": 18.5906707,
+      "lng": 73.8913189
+    },
+    {
+      "name": "Shivajinagar",
+      "lat": 18.5294586,
+      "lng": 73.8478247
+    },
+    {
+      "name": "Somwar Peth",
+      "lat": 18.5220747,
+      "lng": 73.8652393
+    },
+    {
+      "name": "Guruwar Peth",
+      "lat": 18.5113589,
+      "lng": 73.8576197
+    },
+    {
+      "name": "Shukrawar Peth",
+      "lat": 18.5113537,
+      "lng": 73.8540109
+    },
+    {
+      "name": "Erandwane",
+      "lat": 18.5087486,
+      "lng": 73.8318432
+    },
+    {
+      "name": "Keshav Nagar",
+      "lat": 18.5322658,
+      "lng": 73.9383844
+    },
+    {
+      "name": "Kharadi",
+      "lat": 18.5512763,
+      "lng": 73.9416575
+    },
+    {
+      "name": "Shankar Maharaj Vasahat",
+      "lat": 18.4711153,
+      "lng": 73.8556149
+    },
+    {
+      "name": "Swami Vivekanand Chowk",
+      "lat": 18.5226744,
+      "lng": 73.8409165
+    },
+    {
+      "name": "Gauliwada",
+      "lat": 18.4427002,
+      "lng": 73.8482104
+    },
+    {
+      "name": "Kondhwa",
+      "lat": 18.4779905,
+      "lng": 73.8940627
+    },
+    {
+      "name": "Bizzbay",
+      "lat": 18.4693177,
+      "lng": 73.9001256
+    },
+    {
+      "name": "Hingne Khurd",
+      "lat": 18.4796701,
+      "lng": 73.8250995
+    },
+    {
+      "name": "Vitthalwadi",
+      "lat": 18.4821529,
+      "lng": 73.8261509
+    },
+    {
+      "name": "Kothrud",
+      "lat": 18.5038889,
+      "lng": 73.807673
+    },
+    {
+      "name": "Janwadi",
+      "lat": 18.5290401,
+      "lng": 73.8271991
+    },
+    {
+      "name": "Vaiawadi",
+      "lat": 18.5328715,
+      "lng": 73.8275122
+    },
+    {
+      "name": "Ghorpuri",
+      "lat": 18.528148,
+      "lng": 73.8939317
+    },
+    {
+      "name": "Mangalwar Peth",
+      "lat": 18.5243388,
+      "lng": 73.8592081
+    },
+    {
+      "name": "Kalyani Nagar",
+      "lat": 18.5481382,
+      "lng": 73.9025513
+    },
+    {
+      "name": "Sadashiv Peth",
+      "lat": 18.5107764,
+      "lng": 73.8502149
+    },
+    {
+      "name": "Shaniwar Peth",
+      "lat": 18.5192839,
+      "lng": 73.8524863
+    },
+    {
+      "name": "Dasara Chowk",
+      "lat": 18.5737452,
+      "lng": 73.7761167
+    },
+    {
+      "name": "Hadapsar",
+      "lat": 18.5007741,
+      "lng": 73.9379146
+    },
+    {
+      "name": "Tingrenagar",
+      "lat": 18.5766376,
+      "lng": 73.8936578
+    },
+    {
+      "name": "Hadapsar",
+      "lat": 18.526967,
+      "lng": 73.9278252
+    },
+    {
+      "name": "Parihar Chowk",
+      "lat": 18.5605828,
+      "lng": 73.809218
+    },
+    {
+      "name": "Karve Nagar",
+      "lat": 18.4894205,
+      "lng": 73.821347
+    },
+    {
+      "name": "Reliance Mart , Fatima Nagar",
+      "lat": 18.5025718,
+      "lng": 73.9003872
+    },
+    {
+      "name": "Happy Colony",
+      "lat": 18.4963283,
+      "lng": 73.8136696
+    },
+    {
+      "name": "Suyojan Society",
+      "lat": 18.5356145,
+      "lng": 73.8962242
+    },
+    {
+      "name": "Ramnagar Colony",
+      "lat": 18.5236879,
+      "lng": 73.7811362
+    },
+    {
+      "name": "Bavdhan Budruk",
+      "lat": 18.521866,
+      "lng": 73.7651314
+    },
+    {
+      "name": "Aditya Garden City",
+      "lat": 18.489525,
+      "lng": 73.7890146
+    },
+    {
+      "name": "Reliance Trends",
+      "lat": 18.50437,
+      "lng": 73.8335296
+    },
+    {
+      "name": "Anupam Park",
+      "lat": 18.5162701,
+      "lng": 73.7808152
+    },
+    {
+      "name": "Vishrantwadi",
+      "lat": 18.57263,
+      "lng": 73.87825
+    },
+    {
+      "name": "Tukai Nagar",
+      "lat": 18.4738006,
+      "lng": 73.8277026
+    },
+    {
+      "name": "Manik Baug",
+      "lat": 18.474885,
+      "lng": 73.8210842
+    },
+    {
+      "name": "Vadgaon Budruk",
+      "lat": 18.4674971,
+      "lng": 73.825365
+    },
+    {
+      "name": "Natraj Society",
+      "lat": 18.4919338,
+      "lng": 73.8235759
+    },
+    {
+      "name": "Prosperity Society",
+      "lat": 18.4907091,
+      "lng": 73.8255192
+    },
+    {
+      "name": "Moraya Krupa Society",
+      "lat": 18.4916248,
+      "lng": 73.8252617
+    },
+    {
+      "name": "Pune University Chowk",
+      "lat": 18.5422267,
+      "lng": 73.8286443
+    },
+    {
+      "name": "Dasar",
+      "lat": 18.5730612,
+      "lng": 73.7779092
+    },
+    {
+      "name": "Baner",
+      "lat": 18.5589937,
+      "lng": 73.7845232
+    },
+    {
+      "name": "Samarth Colony",
+      "lat": 18.5560495,
+      "lng": 73.7752386
+    },
+    {
+      "name": "Balewadi",
+      "lat": 18.5820266,
+      "lng": 73.7689831
+    },
+    {
+      "name": "Chakankar Mala",
+      "lat": 18.5676093,
+      "lng": 73.7820557
+    },
+    {
+      "name": "Shree Lakshmi Classic Housing Society",
+      "lat": 18.5058767,
+      "lng": 73.9297646
+    },
+    {
+      "name": "Mavale vasti",
+      "lat": 18.4906289,
+      "lng": 73.8162053
+    },
+    {
+      "name": "Treedom Park",
+      "lat": 18.5857829,
+      "lng": 73.8759555
+    },
+    {
+      "name": "Defence Colony (DAD) - Wing A",
+      "lat": 18.4830468,
+      "lng": 73.8774146
+    },
+    {
+      "name": "Ganga Orchard",
+      "lat": 18.5316164,
+      "lng": 73.9130169
+    },
+    {
+      "name": "Shivajinagar",
+      "lat": 18.5304297,
+      "lng": 73.8487146
+    },
+    {
+      "name": "Range Hills",
+      "lat": 18.5502871,
+      "lng": 73.8458072
+    },
+    {
+      "name": "PMC Bhavan",
+      "lat": 18.5227443,
+      "lng": 73.8533499
+    },
+    {
+      "name": "Ruby Hall Clinic",
+      "lat": 18.5327176,
+      "lng": 73.8777486
+    },
+    {
+      "name": "District Court (Aqua Line)",
+      "lat": 18.5267201,
+      "lng": 73.8577478
+    },
+    {
+      "name": "Kalyani Nagar Station",
+      "lat": 18.5492369,
+      "lng": 73.9058662
+    },
+    {
+      "name": "Mahatma Phule Mandai",
+      "lat": 18.5128979,
+      "lng": 73.8570097
+    },
+    {
+      "name": "Agriculture College",
+      "lat": 18.533006,
+      "lng": 73.8414867
+    },
+    {
+      "name": "Bhosalenagar RBI",
+      "lat": 18.5363707,
+      "lng": 73.8366919
+    },
+    {
+      "name": "Swargate",
+      "lat": 18.4997453,
+      "lng": 73.8574604
+    },
+    {
+      "name": "Bopodi",
+      "lat": 18.5696611,
+      "lng": 73.8381029
+    },
+    {
+      "name": "Vasant Vihar",
+      "lat": 18.5594207,
+      "lng": 73.77353
+    },
+    {
+      "name": "Beverley Hills",
+      "lat": 18.5571933,
+      "lng": 73.7740597
+    },
+    {
+      "name": "Koregaon Park",
+      "lat": 18.5377173,
+      "lng": 73.8929915
+    },
+    {
+      "name": "Keshav Housing Society",
+      "lat": 18.464614,
+      "lng": 73.849417
+    },
+    {
+      "name": "Harinagar",
+      "lat": 18.5513502,
+      "lng": 73.9082348
+    },
+    {
+      "name": "Vanaz",
+      "lat": 18.5071853,
+      "lng": 73.8051948
+    },
+    {
+      "name": "Anandnagar",
+      "lat": 18.5095724,
+      "lng": 73.8140749
+    },
+    {
+      "name": "Paud Phata",
+      "lat": 18.508885,
+      "lng": 73.822144
+    },
+    {
+      "name": "SNDT College",
+      "lat": 18.5073567,
+      "lng": 73.8287815
+    },
+    {
+      "name": "Garware College",
+      "lat": 18.5119886,
+      "lng": 73.8380505
+    },
+    {
+      "name": "Sindh Colony",
+      "lat": 18.5561757,
+      "lng": 73.8150199
+    },
+    {
+      "name": "Mahesh Society",
+      "lat": 18.4689075,
+      "lng": 73.8642409
+    },
+    {
+      "name": "Rambaug Colony",
+      "lat": 18.5113684,
+      "lng": 73.8155321
+    },
+    {
+      "name": "Dahanukar Colony",
+      "lat": 18.4953587,
+      "lng": 73.811635
+    },
+    {
+      "name": "Ex-Servicemen Colony",
+      "lat": 18.5119358,
+      "lng": 73.8203052
+    },
+    {
+      "name": "Panchawati",
+      "lat": 18.5306136,
+      "lng": 73.8123508
+    },
+    {
+      "name": "Marutrao Gaikwad nagar",
+      "lat": 18.556859,
+      "lng": 73.8096284
+    },
+    {
+      "name": "Shivaji Nagar",
+      "lat": 18.532172,
+      "lng": 73.8496602
+    },
+    {
+      "name": "District Court",
+      "lat": 18.5267856,
+      "lng": 73.8568986
+    },
+    {
+      "name": "Chhatrapati Sambhaji Udyan",
+      "lat": 18.5200806,
+      "lng": 73.847383
+    },
+    {
+      "name": "Deccan Gymkhana",
+      "lat": 18.5164485,
+      "lng": 73.8444458
+    },
+    {
+      "name": "Mohan Nagar",
+      "lat": 18.5579177,
+      "lng": 73.7659639
+    },
+    {
+      "name": "Baner Gaon",
+      "lat": 18.5599733,
+      "lng": 73.7875178
+    },
+    {
+      "name": "Vetalbaba Chowk",
+      "lat": 18.5290164,
+      "lng": 73.8299099
+    },
+    {
+      "name": "Panchavati",
+      "lat": 18.4728795,
+      "lng": 73.85495
+    },
+    {
+      "name": "Mukund Nagar",
+      "lat": 18.4952174,
+      "lng": 73.8662236
+    },
+    {
+      "name": "Jnaneshwar Paduka Chowk",
+      "lat": 18.5269006,
+      "lng": 73.8422558
+    },
+    {
+      "name": "Bund Garden",
+      "lat": 18.5405933,
+      "lng": 73.8834394
+    },
+    {
+      "name": "Yerwada",
+      "lat": 18.5453027,
+      "lng": 73.8866211
+    },
+    {
+      "name": "Kalyani Nagar",
+      "lat": 18.5444806,
+      "lng": 73.9056979
+    },
+    {
+      "name": "Ramwadi",
+      "lat": 18.557028,
+      "lng": 73.9085628
+    },
+    {
+      "name": "Saswad Road Station",
+      "lat": 18.4806742,
+      "lng": 73.9435018
+    },
+    {
+      "name": "Kasba Peth",
+      "lat": 18.5213749,
+      "lng": 73.8596235
+    },
+    {
+      "name": "Pallod Farms",
+      "lat": 18.5586109,
+      "lng": 73.7962197
+    },
+    {
+      "name": "Balewadi High Street",
+      "lat": 18.5707189,
+      "lng": 73.7743082
+    },
+    {
+      "name": "Shivneri Park",
+      "lat": 18.5692334,
+      "lng": 73.7801363
+    },
+    {
+      "name": "Viman Nagar",
+      "lat": 18.5703877,
+      "lng": 73.9133336
+    },
+    {
+      "name": "Yerawada",
+      "lat": 18.5586854,
+      "lng": 73.8954953
+    },
+    {
+      "name": "creaty city",
+      "lat": 18.5566278,
+      "lng": 73.894313
+    },
+    {
+      "name": "Nyati Plaza",
+      "lat": 18.5495335,
+      "lng": 73.9373579
+    },
+    {
+      "name": "District Court (Pink Line)",
+      "lat": 18.5283954,
+      "lng": 73.8560123
+    },
+    {
+      "name": "Inox Movie Hall",
+      "lat": 18.5268525,
+      "lng": 73.8778151
+    },
+    {
+      "name": "Shivaji Nagar Railway Station",
+      "lat": 18.5323977,
+      "lng": 73.8513848
+    },
+    {
+      "name": "Khadki",
+      "lat": 18.5622619,
+      "lng": 73.8420825
+    },
+    {
+      "name": "Savitribai Phule Pune University",
+      "lat": 18.5423466,
+      "lng": 73.8271729
+    },
+    {
+      "name": "Sakal Nagar",
+      "lat": 18.5463251,
+      "lng": 73.8196654
+    },
+    {
+      "name": "Aundh",
+      "lat": 18.5503056,
+      "lng": 73.8082572
+    },
+    {
+      "name": "Baner Pashan Link Road",
+      "lat": 18.5549554,
+      "lng": 73.7976669
+    },
+    {
+      "name": "Baner Gaon",
+      "lat": 18.5591961,
+      "lng": 73.7905982
+    },
+    {
+      "name": "Balewadi Phata",
+      "lat": 18.5641859,
+      "lng": 73.7797665
+    },
+    {
+      "name": "Balewadi High Street",
+      "lat": 18.570512,
+      "lng": 73.7748382
+    },
+    {
+      "name": "Mitcon Balewadi",
+      "lat": 18.5750336,
+      "lng": 73.7660624
+    },
+    {
+      "name": "Hadapsar",
+      "lat": 18.5036702,
+      "lng": 73.9227746
+    },
+    {
+      "name": "Ramwadi",
+      "lat": 18.5580089,
+      "lng": 73.9111643
+    },
+    {
+      "name": "Rutuja Park",
+      "lat": 18.5624659,
+      "lng": 73.7812346
+    },
+    {
+      "name": "Ram Indu Park",
+      "lat": 18.5678252,
+      "lng": 73.7778246
+    },
+    {
+      "name": "The KOPA",
+      "lat": 18.5383826,
+      "lng": 73.90772
+    },
+    {
+      "name": "Seasons Mall",
+      "lat": 18.5189521,
+      "lng": 73.9316777
+    },
+    {
+      "name": "Grand Horizon",
+      "lat": 18.4734929,
+      "lng": 73.8218924
+    },
+    {
+      "name": "R K Laxman Museum Balewadi",
+      "lat": 18.5743428,
+      "lng": 73.7718487
+    },
+    {
+      "name": "SGS Mall",
+      "lat": 18.5194958,
+      "lng": 73.8773508
+    },
+    {
+      "name": "KPCT Mall",
+      "lat": 18.503679,
+      "lng": 73.9005527
+    },
+    {
+      "name": "Sacred World",
+      "lat": 18.4912609,
+      "lng": 73.9003848
+    },
+    {
+      "name": "Kirkee Business Centre",
+      "lat": 18.5646288,
+      "lng": 73.8513168
+    },
+    {
+      "name": "shastri nagar",
+      "lat": 18.5562668,
+      "lng": 73.8943058
+    },
+    {
+      "name": "Jewel Square Mall",
+      "lat": 18.5389093,
+      "lng": 73.8859194
+    },
+    {
+      "name": "Dobarwadi",
+      "lat": 18.5175955,
+      "lng": 73.9038259
+    },
+    {
+      "name": "Destination Center",
+      "lat": 18.5097164,
+      "lng": 73.9283447
+    },
+    {
+      "name": "Centro Mall",
+      "lat": 18.5344584,
+      "lng": 73.8385755
+    },
+    {
+      "name": "Krome",
+      "lat": 18.5068099,
+      "lng": 73.9076869
+    },
+    {
+      "name": "Kumar Pacific Mall",
+      "lat": 18.5011325,
+      "lng": 73.8723413
+    },
+    {
+      "name": "Phoenix Avenue of Stars",
+      "lat": 18.5620956,
+      "lng": 73.9167335
+    },
+    {
+      "name": "Centro Mall",
+      "lat": 18.5104536,
+      "lng": 73.8385994
+    },
+    {
+      "name": "Navasahyadri Society",
+      "lat": 18.4952002,
+      "lng": 73.8298972
+    },
+    {
+      "name": "Civil Court",
+      "lat": 18.5270901,
+      "lng": 73.8574048
+    },
+    {
+      "name": "Kakade Center Port",
+      "lat": 18.5376663,
+      "lng": 73.8359677
+    },
+    {
+      "name": "Konark Indrayu Mall",
+      "lat": 18.4704196,
+      "lng": 73.8892048
+    },
+    {
+      "name": "Vasant Vihar",
+      "lat": 18.559708,
+      "lng": 73.7737947
+    },
+    {
+      "name": "Aditya Shagun Mall",
+      "lat": 18.5192742,
+      "lng": 73.7785162
+    },
+    {
+      "name": "Chintamani Cooperative Housing Society",
+      "lat": 18.4931424,
+      "lng": 73.8199024
+    },
+    {
+      "name": "City Mall",
+      "lat": 18.5414363,
+      "lng": 73.8307293
+    },
+    {
+      "name": "Lighthouse Mall",
+      "lat": 18.4806109,
+      "lng": 73.8628058
+    },
+    {
+      "name": "Royal Heritage Mall",
+      "lat": 18.4672005,
+      "lng": 73.9062329
+    },
+    {
+      "name": "93 Avenue",
+      "lat": 18.505587,
+      "lng": 73.9065837
+    },
+    {
+      "name": "Goodwill Square",
+      "lat": 18.5978683,
+      "lng": 73.9039883
+    },
+    {
+      "name": "The Pavillion",
+      "lat": 18.5337227,
+      "lng": 73.8296242
+    },
+    {
+      "name": "Ram Housing Society",
+      "lat": 18.5567886,
+      "lng": 73.8783704
+    },
+    {
+      "name": "Maharashtra Co-operative Housing Society",
+      "lat": 18.5609835,
+      "lng": 73.8950935
+    },
+    {
+      "name": "Shahu Colony",
+      "lat": 18.4860934,
+      "lng": 73.8147278
+    },
+    {
+      "name": "Pune Railway Station",
+      "lat": 18.5297592,
+      "lng": 73.872409
+    },
+    {
+      "name": "Mangalwar Peth",
+      "lat": 18.5300694,
+      "lng": 73.8651036
+    },
+    {
+      "name": "Westend Mall",
+      "lat": 18.5617104,
+      "lng": 73.8069352
+    }
+  ]
+}

@@ -6,3 +6,5 @@ dist/
 check.cjs
 README.md
 *.local.json*
+
+firebase-debug*.log

@@ -4,3 +4,5 @@ garages.local.json*
 .env*
 dist/
 *.local.json*
+
+firebase-debug*.log

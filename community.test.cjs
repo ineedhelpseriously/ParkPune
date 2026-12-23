@@ -75,3 +75,61 @@ for (const [params, route] of [
 console.log(
   "Community verification, moderation, privacy, routing and status tests passed",
 );
+const publicCases = seed(),
+  spot = require("./pune-spots.json")[0];
+const report = (user, uid, body = {}) =>
+  run(
+    publicCases,
+    {
+      user,
+      op: "issue",
+      city: spot.id,
+      category: "Blocked entrance",
+      note: "secret",
+      ...body,
+    },
+    false,
+    uid,
+  );
+assert.throws(() => report(driver, "alice", { city: "missing" }));
+assert.throws(() => report(driver, "alice", { section }));
+const first = report(driver, "alice");
+assert.equal(first.issues[0].spot.name, spot.name);
+assert.equal(first.hotspots[0].score, 4);
+assert.equal(first.account, true);
+assert.equal(
+  run(publicCases, { user: neighbor, op: "list" }, false, "alice").issues
+    .length,
+  1,
+);
+assert.equal(
+  run(publicCases, { user: driver, op: "list", uid: "alice" }, false).issues
+    .length,
+  0,
+);
+assert.equal(
+  run(publicCases, { user: driver, op: "list" }, false, "bob").issues.length,
+  0,
+);
+assert.ok(!JSON.stringify(first.hotspots).includes("secret"));
+assert.ok(!JSON.stringify(publicCases).includes("alice"));
+assert.equal(report(neighbor, "alice").hotspots[0].score, 4);
+assert.equal(report(staff, null, { account: true }).hotspots[0].score, 6);
+assert.equal(report(driver, "bob").hotspots[0].count, 3);
+for (const x of publicCases.issues) x.at -= 9 * 86400000;
+const old = run(publicCases, { user: staff, op: "list" }, true);
+assert.equal(old.hotspots[0].score, 2.5);
+for (const x of old.issues)
+  run(
+    publicCases,
+    { user: staff, op: "update", id: x.id, updated: x.updated, stage: 3 },
+    true,
+  );
+assert.equal(
+  run(publicCases, { user: staff, op: "list" }, true).hotspots.length,
+  0,
+);
+assert.equal(report(staff, null, { city: null, i: 1 }).hotspots.length, 0);
+console.log(
+  "Account isolation, city lookup, severity, recency, deduplication and public summaries passed",
+);

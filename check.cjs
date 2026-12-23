@@ -11,6 +11,8 @@ const { chromium } = require("playwright");
     p.on("pageerror", console.error);
     const other = await b.newPage();
     await other.goto(p.url());
+    await other.click("#cityDrive button:nth-child(2)");
+    await click("#cityDrive button:nth-child(2)");
     await p.waitForSelector(".segment");
     assert.ok(
       (await p.locator(".leaflet-overlay-pane svg").boundingBox()).width > 300,
@@ -139,9 +141,11 @@ const { chromium } = require("playwright");
     assert.ok(+(await p.inputValue("#w")) > 840);
     const viewer = await b.newPage();
     await viewer.goto("http://127.0.0.1:4173/");
+    await viewer.click("#cityDrive button:nth-child(2)");
     await viewer.waitForSelector("#lots button");
     await viewer.click("#theme");
     await viewer.reload();
+    await viewer.click("#cityDrive button:nth-child(2)");
     assert.equal(
       await viewer.locator("html").getAttribute("data-theme"),
       "dark",

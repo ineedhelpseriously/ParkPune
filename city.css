@@ -1,0 +1,336 @@
+#cityTop,
+#cityPanel,
+#cityDrive {
+  display: none;
+}
+.city header,
+.city #services,
+.city #desk,
+.city aside > :not(#scene),
+.city .switch,
+.city #legend,
+.city #locate {
+  display: none !important;
+}
+.city #cityTop,
+.city #cityDrive,
+.cityActions,
+.cityTitle,
+.cityName,
+.cityFilters {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.city #cityTop {
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--panel);
+  height: 76px;
+}
+#cityTop button,
+#cityDrive button,
+#cityPanel button,
+.cityActions a {
+  background: var(--panel);
+  color: var(--text);
+  font:
+    600 14px Commissioner,
+    sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 15px;
+  border-radius: 24px;
+  border: 1px solid var(--rule);
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+}
+#cityTop svg,
+#cityDrive svg {
+  width: 18px;
+  height: 18px;
+}
+#cityTop .cityLogo {
+  font: 700 22px "Space Grotesk";
+  border: none;
+  padding: 0;
+  margin-right: 18px;
+  letter-spacing: -1px;
+}
+.cityLogo b {
+  background: var(--accent);
+  border-radius: 13px;
+  color: white;
+  width: 38px;
+  line-height: 38px;
+}
+#cityTop #citySearch {
+  flex: 1;
+  max-width: 520px;
+  justify-content: flex-start;
+  background: var(--shade);
+  color: var(--muted);
+  margin-right: auto;
+}
+.driver.city main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 395px;
+  height: calc(100dvh - 76px);
+  max-width: none;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.driver.city aside,
+.driver.city #scene {
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+}
+.driver.city aside {
+  min-height: 0;
+}
+.city #cityDrive {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  z-index: 500;
+}
+#cityDrive button {
+  box-shadow: 0 2px 9px #18355b24;
+}
+#cityDrive #follow,
+.cityActions a,
+#cityPanel button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+  border-color: transparent;
+}
+#cityDrive #follow.tracking {
+  background: #a82b42;
+}
+.city #cityPanel {
+  display: flex;
+  flex-direction: column;
+  padding: 22px 16px;
+  gap: 12px;
+  min-height: 0;
+  height: 100%;
+  background: var(--panel);
+  border-left: 1px solid var(--rule);
+}
+.cityTitle,
+.cityName,
+#cityPanel .cityRow {
+  justify-content: space-between;
+}
+.cityTitle strong,
+.cityName strong {
+  font: 700 22px/1.2 "Space Grotesk";
+  letter-spacing: -0.6px;
+}
+#cityPanel small,
+.cityInfo {
+  color: var(--muted);
+  font:
+    500 13px/1.45 Commissioner,
+    sans-serif;
+  display: block;
+}
+#cityPanel .cityFilters button {
+  padding: 8px 11px;
+  font-size: 13px;
+}
+.cityCard {
+  background: var(--shade);
+  padding: 14px;
+  border-radius: 18px;
+}
+.cityName strong {
+  font-size: 18px;
+}
+.cityName b,
+.cityRow > b {
+  font-size: 13px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.cityInfo {
+  margin: 7px 0 12px;
+}
+.cityState:before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dot);
+  margin-right: 5px;
+}
+.cityActions {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#cityPanel .cityActions button,
+.cityActions a {
+  font-size: 13px;
+  padding: 10px 12px;
+}
+.cityList {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+#cityPanel .cityRow {
+  width: 100%;
+  text-align: left;
+  padding: 14px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  white-space: normal;
+}
+#cityPanel .cityRow:hover,
+#cityDrive button:hover,
+#cityTop button:hover {
+  background: var(--shade);
+}
+.cityMarker b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  height: 32px;
+  width: 32px;
+  color: white;
+  border: 2px solid white;
+  font: 700 15px Commissioner;
+  box-shadow: 0 2px 7px #00183b55;
+}
+.cityMarker.chosen b {
+  outline: 4px solid #5793ff90;
+  transform: scale(1.18);
+}
+.cityMarker.group b {
+  border-radius: 12px;
+}
+.city .leaflet-control-zoom {
+  margin-top: 16px !important;
+}
+@media (max-width: 940px) {
+  .driver.city main {
+    height: calc(100dvh - 108px);
+    display: grid;
+    grid-template-columns: 100%;
+    grid-template-rows: minmax(270px, 1fr) auto;
+    overflow: auto;
+  }
+  .city #cityTop {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    height: 108px;
+    gap: 6px;
+  }
+  #cityTop button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  #cityTop .cityLogo {
+    font-size: 17px;
+    margin-right: auto;
+  }
+  .cityLogo b {
+    width: 30px;
+    line-height: 30px;
+    border-radius: 10px;
+  }
+  #cityTop button span,
+  #cityPanel .cityTitle,
+  #cityPanel .citySource {
+    display: none;
+  }
+  #cityTop #citySearch {
+    order: 6;
+    flex: 1 0 100%;
+    max-width: none;
+  }
+  .city #cityDrive {
+    left: 8px;
+    top: 10px;
+    gap: 5px;
+  }
+  #cityDrive button {
+    padding: 10px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .driver.city #map .leaflet-control-attribution {
+    margin-bottom: 0;
+  }
+  .city #cityPanel {
+    gap: 6px;
+    padding: 10px 12px;
+    max-height: 36dvh;
+    min-height: 188px;
+    overflow: auto;
+    height: auto;
+  }
+  .cityCard {
+    padding: 10px;
+  }
+  .cityInfo {
+    margin: 4px 0 8px;
+  }
+  #cityPanel .cityFilters {
+    gap: 4px;
+  }
+  #cityPanel .cityFilters button {
+    font-size: 12px;
+    padding: 6px 9px;
+  }
+  #cityPanel .cityActions button,
+  .cityActions a {
+    padding: 9px 10px;
+    font-size: 12px;
+  }
+  .cityList {
+    flex: none;
+    max-height: 68px;
+  }
+  .cityName strong {
+    font-size: 16px;
+  }
+  .city #cityPanel small,
+  .cityInfo {
+    font-size: 12px;
+  }
+  .driver.city .leaflet-control-zoom {
+    margin-top: 12px !important;
+  }
+}
+@media (max-width: 380px) {
+  #cityTop .cityLogo {
+    font-size: 0;
+    gap: 0;
+  }
+  #cityTop .cityLogo b {
+    font-size: 18px;
+  }
+  #cityDrive button {
+    padding: 8px;
+  }
+  #cityPanel .cityFilters button {
+    padding: 6px 7px;
+  }
+}
+
+.city #cityTop button[data-park-auth] {
+  max-width: 170px;
+}
+.city #map .leaflet-tile-pane {
+  filter: saturate(0.58) contrast(0.9) brightness(1.08);
+}

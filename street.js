@@ -42,6 +42,7 @@ function resetView() {
   render();
 }
 function focusRoad(k) {
+  window.exitCity?.();
   road = k;
   overview = false;
   map.setView(positions[k + "-L-3"], 16.5, { animate: false });
@@ -60,6 +61,7 @@ window.addEventListener("community-reports", () => {
   if (live) render();
 });
 function paint() {
+  if (window.cityMode) return;
   const currentReports = mergedReports();
   lines.clearLayers();
   const z = map.getZoom(),
@@ -165,7 +167,7 @@ function render() {
     )
     .join("");
   const rows = Object.entries(mergedReports())
-    .filter(([id]) => overview || id.startsWith(road))
+    .filter(([id]) => id.includes("-") && (overview || id.startsWith(road)))
     .sort((a, b) => b[1].at - a[1].at);
   $("status").innerHTML =
     '<div class="row"><i class="pulse" style="background:' +
@@ -252,6 +254,7 @@ async function sync(data) {
         Math.floor(stamp / 60000) !== Math.floor(result.now / 60000);
       online = true;
       reports = result.reports;
+      window.cityRefresh?.();
       stamp = result.now;
       if (live && changed) render();
       else if (live)
@@ -267,6 +270,7 @@ async function sync(data) {
     if (n === revision) {
       online = false;
       reports = {};
+      window.cityRefresh?.();
       if (live) render();
     }
     return false;
@@ -312,7 +316,7 @@ for (const k of ["prev", "nextDay"])
   };
 map.on("zoomend", paint);
 map.on("resize", () => {
-  if (overview) resetView();
+  if (overview && !window.cityMode) resetView();
 });
 resetView();
 icons();
