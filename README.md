@@ -1,10 +1,10 @@
 # ParkPune • Pune city
 
-The map opens in Roadside mode across Pune. Search a street or area, or zoom to level 16 for larger streets and 17 for local streets. Tap the line on the side of the road you want. Set an hour in IST or choose Now. Reports only hides estimates. Use Drive mode while parked to follow GPS. Parking lots is a separate layer. Garage booking is available in Services.
+The Roadside map shows only the 12 mapped parking polygons in parking-rules.js, six marked P1 and six P2. They are located around Samartha Path and Vithal Mandir Road. Zoom to level 16 or choose Show nearest. The app uses the Pune calendar date to select P1 on odd dates and P2 on even dates. The 31st and 1st are both odd. Changing the hour affects availability history only. Use Now to follow today's rule automatically.
 
-The OpenStreetMap Pune City Subdistrict extract contains 30,959 sections. These are road geometries, not verified parking spaces. Always check restrictions and local signs. Roadside reports expire in five minutes. For the same curb and IST hour, the last observation per day counts toward a trend after at least three days. The database keeps at most 12,000 hourly observations over 42 days. Until there is enough history, the demo estimates demand from road type, distance to mapped businesses and time of day. Grey indicates insufficient information or restrictions. The estimates are illustrative, not calibrated predictions.
+The polygons are a reviewed subset of [OpenStreetMap](https://www.openstreetmap.org/copyright), licensed under ODbL. Each Source link goes to the corresponding way. The [Pune parking study](https://www.ictct.net/wp-content/uploads/26-Maribor-2013/26-Abhyankar-Full-paper.pdf#page=7) explains the convention. These sources do not establish current restrictions, exact sign hours or temporary orders. Always check signs. To expand coverage, confirm the parking designation and geometry for each new section before adding it. Street-network.json supports street search only. Ordinary streets, unknown schedules and unsourced left/right guesses are excluded.
 
-The street-network.json extract is also ODbL. Regenerate it manually with node import-curbs.cjs. It excludes mapped tunnels, bridges, junction ways and some restricted road classes. The geometry uses approximate offsets. Verify segment identifiers before replacing a dataset that has active reports.
+Availability reports expire after five minutes and at Pune midnight. Hourly trends need observations from at least three eligible dates for that section and hour. The system keeps the last reading per hour over 42 days, up to 12,000 readings. Grey means no availability data. Select Reports only to hide history. Garage booking remains in Services.
 
 [Issue map](https://parkpune.vercel.app/?tool=pmc) groups unresolved observations by place and category. Sign in with Google before submitting to track reports across devices. Guest history stays separate. Only the private studio session can update cases or export reports. Open the private studio, follow Driver map, then Issues to print or download a CSV when cases exist. Review the suggested destination and jurisdiction manually. Data includes places with unknown access and the Pune City subdistrict is not an official PMC service boundary. No report is forwarded automatically.
 
@@ -57,13 +57,13 @@ Open [the map](http://127.0.0.1:4173/) and [Garage studio](http://127.0.0.1:4173
 
 [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) provide the map, road geometry and locations under ODbL. The three descriptive labels correspond to [FC Road underground](https://www.openstreetmap.org/node/2273971079), [FC Road north underground](https://www.openstreetmap.org/way/1348639838), and [JM Road surface parking](https://www.openstreetmap.org/way/217431387). Polygon markers are approximate. Paid access is mapped. Current opening, ownership and permission to book are unverified. Check signs at the location.
 
-Layouts, rates, demand, alternate-day restrictions, occupancy and payment are simulated. Walk-in bays appear only in current availability. Valet bays are reservable. Green indicates low-emission vehicles and EV includes charging. The frame is measured in pixels and is not an engineering drawing. Maximum frame dimension is 20,000 px. Insertions depend on remaining space. The server limits requests to 2 MB.
+Garage layouts, rates, occupancy and payment are simulated. Walk-in bays appear only in current availability. Valet bays are reservable. Green indicates low-emission vehicles and EV includes charging. The frame is measured in pixels and is not an engineering drawing. Maximum frame dimension is 20,000 px. Insertions depend on remaining space. The server limits requests to 2 MB.
 
 Published layouts and reservations persist in garages.local.json on the Node server. Cancellation receipts are stored in the browser. Previous browser-only prototype data is separate. Do not publish the data file. The local server accepts layout changes from localhost only.
 
 For a trusted LAN demo start node server.cjs followed by the host's private IPv4 address instead of npm start. Share the second printed URL including its private fragment only with trusted participants. The HTTP link grants shared reporting and demo booking access. Firewalls may prevent access.
 
-Run npm test with Edge installed against a fresh local demo. Tests temporarily change a JM report and FC layout, create and cancel a booking, and restore the original layout. Avoid running tests during presentations.
+Run npm test with Edge installed against a fresh local demo. Tests temporarily change a mapped curb report and FC layout, create and cancel a booking, and restore the original layout. Avoid running tests during presentations.
 
 ## Website safeguards and access diagrams
 

@@ -23,7 +23,7 @@ const files = [
   "studio-tools.js",
   "auth.js",
   "city.js",
-  "curb-point.js",
+  "parking-rules.js","curb-point.js",
   "roadside.js",
   "roadside.css",
   "street-network.json",

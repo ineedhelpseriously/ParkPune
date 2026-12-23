@@ -95,7 +95,7 @@ function citySpot(id) {
   if (id == null) return null;
   if (!directory)
     directory = new Map(require("./pune-spots.json").map((x) => [x.id, x]));
-  const spot = directory.get(id) || require("./curb-data.cjs").lookup(id);
+  const spot = require("./curb-data.cjs").lookup(id) || directory.get(id);
   fail(
     spot && [spot.lat, spot.lng].every(Number.isFinite),
     "Select a mapped parking location.",

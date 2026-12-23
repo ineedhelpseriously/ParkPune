@@ -1,13 +1,10 @@
-const point = require("./curb-point.js");
-let directory;
-function lookup(id) {
-  if (typeof id !== "string" || !/^c[a-z0-9]+_\d+[LR]$/.test(id)) return null;
-  directory ??= new Map(
-    require("./street-network.json").rows.map((row) => [row[0], row]),
-  );
-  const row = directory.get(id.slice(1, -1));
-  return row ? point(row, id.at(-1)) : null;
-}
+const rules = require("./parking-rules.js"),
+  lookup = rules.lookup;
+const lots = new Set(
+  require("./pune-spots.json")
+    .filter(rules.offStreet)
+    .map((p) => p.id),
+);
 const hourStamp = (ms) => Math.floor((ms + 19800000) / 3600000);
 function snapshot(db, now) {
   const recent = {},
@@ -15,12 +12,22 @@ function snapshot(db, now) {
     hour = hourStamp(now);
   for (const [id, r] of Object.entries(db)) {
     if (id === "_samples") continue;
-    if (now - r.at >= 300000) delete db[id];
+    if (
+      now - r.at >= 300000 ||
+      (!lots.has(id) &&
+        (!rules.active(id, rules.today(now)) ||
+          rules.today(r.at) !== rules.today(now)))
+    )
+      delete db[id];
     else recent[id] = r;
   }
   // Keep a single observation per curb and IST hour. Publish only multi-day means.
   const samples = (db._samples || [])
-    .filter((s) => s[1] > hour - 24 * 42)
+    .filter(
+      (s) =>
+        s[1] > hour - 24 * 42 &&
+        rules.active(s[0], rules.today(s[1] * 3600000 - 19800000)),
+    )
     .slice(-12000);
   if (samples.length) db._samples = samples;
   else delete db._samples;
@@ -38,18 +45,15 @@ function snapshot(db, now) {
 function update(db, id, state, now) {
   if (typeof id !== "string" || ![0, 1, 2, null].includes(state)) return false;
   if (lookup(id)) {
+    if (!rules.active(id, rules.today(now))) return false;
     const hour = hourStamp(now);
     db._samples = (db._samples || []).filter(
       (s) => s[0] !== id || s[1] !== hour,
     );
     if (state !== null) db._samples.push([id, hour, state]);
-  } else if (
-    !/^(fc|jm)-[LR]-[0-7]$/.test(id) &&
-    !require("./pune-spots.json").some((x) => x.id === id)
-  )
-    return false;
+  } else if (!lots.has(id)) return false;
   if (state === null) delete db[id];
   else db[id] = { state, at: now };
   return true;
 }
-module.exports = { lookup, snapshot, update, point };
+module.exports = { lookup, snapshot, update };

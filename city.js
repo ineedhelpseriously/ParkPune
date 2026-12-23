@@ -83,6 +83,8 @@ function enterCity() {
 function toggleDrive() {
   selectedCurb = null;
   roadHour = null;
+  roadDate = null;
+  onlyReports = false;
   if (driving !== null) {
     stopDrive();
     cityNote = "Following paused";
@@ -376,6 +378,7 @@ function cityRefresh() {
 }
 function cityCheck(id) {
   const p = citySpot(id) || curbById(id);
+  if (!p || (roadside && !parkingRules.active(id))) return;
   openHub(
     "Update availability",
     "<h3>" +
@@ -392,12 +395,15 @@ function cityCheck(id) {
       if (await sync({ id, state: Number(btn.dataset.level) })) {
         if (roadside) {
           roadHour = null;
+          roadDate = null;
           selectedCurb = id;
         }
         modal.close();
         cityRefresh();
       } else {
-        hubMessage("Unable to update. Please retry.");
+        hubMessage(
+          "Could not update. Check today’s parking rule and try again.",
+        );
         btn.disabled = false;
       }
     };
@@ -420,7 +426,7 @@ Promise.all(
   ),
 )
   .then(([spots, areas]) => {
-    window.puneSpots = spots;
+    window.puneSpots = spots.filter(parkingRules.offStreet);
     destinations = areas.places;
     for (const [i, id] of pilotIds.entries())
       citySpot(id).name = locationsData[i].name;

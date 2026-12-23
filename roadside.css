@@ -176,3 +176,67 @@
     font-size: 11px;
   }
 }
+.ruleDate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ruleDate input {
+  min-width: 0;
+  width: 52%;
+  color: var(--text);
+  padding: 7px 10px;
+  border: 1px solid var(--rule);
+  background: var(--shade);
+  font:
+    600 14px Commissioner,
+    sans-serif;
+  border-radius: 11px;
+}
+.ruleDate b {
+  color: var(--accent);
+  font-size: 14px;
+}
+#cityPanel .curbIntro > button {
+  display: block;
+  margin-top: 9px;
+}
+#cityPanel .roadButtons a {
+  font:
+    600 13px Commissioner,
+    sans-serif;
+  margin: 0 0 0 auto;
+  padding: 4px;
+  color: var(--accent);
+}
+#legend[hidden] {
+  display: none !important;
+}
+@media (max-width: 940px) {
+  .city #cityPanel:has(#hourlyCurb) {
+    height: 303px;
+    max-height: 46dvh;
+  }
+  #cityPanel .roadButtons {
+    flex-wrap: wrap;
+  }
+  #cityPanel .roadButtons button {
+    padding: 7px 9px;
+  }
+}
+
+.leaflet-tooltip.curbTag {
+  background: #142859;
+  color: white;
+  font:
+    600 12px Commissioner,
+    sans-serif;
+  border: 2px solid white;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px #14285940;
+  padding: 6px 10px;
+}
+.leaflet-tooltip-top.curbTag:before {
+  border-top-color: #142859;
+}

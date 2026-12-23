@@ -11,25 +11,23 @@ const { chromium } = require("playwright");
     p.on("pageerror", console.error);
     const other = await b.newPage();
     await other.goto(p.url());
-    await other.evaluate(() => showPilot());
-    await p.evaluate(() => showPilot());
-    await p.waitForSelector(".segment");
-    assert.ok(
-      (await p.locator(".leaflet-overlay-pane svg").boundingBox()).width > 300,
-    );
-    await click("#report");
-    await p.selectOption("#place", "jm-R-3");
-    await click('button[onclick="submitReport(0)"]');
+
+    await p.click("#jumpZone");
+    await p.click("#reportCurb");
+    const id = await p.evaluate(() => selectedCurb);
+    await click('button[data-level="0"]');
     try {
-      await other.waitForSelector("#recent button", { timeout: 6500 });
-      assert.match(await other.innerText("#recent"), /Available/);
-      console.log("Shared report verified");
+      await other.waitForFunction(
+        (id) => window.parkingRules.active(id) && reports[id]?.state === 0,
+        id,
+        { timeout: 7000 },
+      );
+      console.log("Shared curb report verified");
     } finally {
-      await p.request.post(p.url() + "reports", {
-        data: { id: "jm-R-3", state: null },
-      });
+      await p.request.post(p.url() + "reports", { data: { id, state: null } });
       await other.close();
     }
+    await p.evaluate(() => showPilot());
     for (let i = 0; i < 3; i++) {
       await p.locator("#lots button").nth(i).click();
       await p.waitForSelector(".driveway");
