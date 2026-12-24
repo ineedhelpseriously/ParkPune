@@ -81,7 +81,7 @@ function toolsMenu() {
   ];
   const roles = [
     ["panels-top-left", "Garage studio", "staffLink('admin.html')"],
-    ["scan-line", "Attendant", "staffLink('attendant.html')"],
+    ["scan-line", "Attendant", "staffLink('gate.html')"],
     ["chart-column", "Operations", "staffLink('operations.html')"],
     ["shield-check", "Moderation", "community('moderation')"],
   ];
@@ -96,10 +96,40 @@ function toolsMenu() {
     "</div>";
   openHub(
     "Parking services",
-    grid(items) +
-      "<h3>Staff & operators</h3>" +
-      grid(roles) +
-      "<p>Demo workspace. Publishing and staff actions require the private studio link.</p>",
+    grid(
+      items.filter(([icon]) =>
+        [
+          "map",
+          "warehouse",
+          "car",
+          "map-pin",
+          "ticket",
+          "messages-square",
+          "flag",
+        ].includes(icon),
+      ),
+    ) +
+      (window.actor?.role === "guest"
+        ? ""
+        : "<details><summary>Advanced</summary>" +
+          grid(
+            items.filter(
+              ([icon]) =>
+                ![
+                  "map",
+                  "warehouse",
+                  "car",
+                  "map-pin",
+                  "ticket",
+                  "messages-square",
+                  "flag",
+                ].includes(icon),
+            ),
+          ) +
+          "</details>") +
+      (window.actor?.role === "admin"
+        ? "<h3>Administration</h3>" + grid(roles)
+        : ""),
   );
 }
 function geo() {
@@ -549,6 +579,7 @@ async function openDispute(i = activeSite, reference = "", amount = 0) {
 }
 function floorLimit(g, f) {
   const stat = g.liveFloors[f];
+  if (g.floors[f].mode !== "reserved") return 0;
   const a = live ? Date.now() : start(),
     z = live ? a + 1 : end(),
     h = ((a + 19800000) % 86400000) / 3600000;
@@ -558,18 +589,7 @@ function floorLimit(g, f) {
   )
     return 0;
   if (live) return stat.status === "Full" ? 0 : stat.capacity - stat.occupied;
-  const hits = g.bookings.filter((t) => t.floor === f && t.a < z && t.end > a);
-  const peak = Math.max(
-    ...[a, ...hits.map((t) => Math.max(t.a, a))].map(
-      (t) => hits.filter((r) => r.a <= t && r.end > t).length,
-    ),
-  );
-  return g.quota
-    ? Math.max(
-        0,
-        Math.max(1, Math.floor((stat.capacity * g.quota) / 100)) - peak,
-      )
-    : 0;
+  return stat.capacity;
 }
 function countsFor(g) {
   return g.floors.map((floor, f) =>

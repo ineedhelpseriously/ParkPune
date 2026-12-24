@@ -1,6 +1,7 @@
-// Verified accounts and device-local guests have distinct inboxes. No names, emails or precise user coordinates are stored on the server.
+// Personal reports use account identifiers. GPS fixes are discarded after verification.
 (() => {
   const ui = document.createElement("dialog");
+  let selectedLot;
   ui.id = "civic";
   ui.setAttribute("aria-label", "Parking community");
   document.body.append(ui);
@@ -57,13 +58,13 @@
     }) + " IST";
   const age = (t) =>
     Math.max(0, Math.floor((data.now - t) / 60000)) + " min ago";
-  const street = (id) =>
-    id.slice(0, 2).toUpperCase() +
-    " Road · " +
-    (id[3] === "L" ? "Left" : "Right") +
-    " · " +
-    (+id[5] + 1);
-  const point = (id) => data.segments[id.slice(0, 2)][+id[5]];
+  const street = (id) => escape(window.segmentLookup?.(id)?.name || id);
+  const point = (id) => {
+    const p = window.segmentLookup?.(id);
+    return p
+      ? [p.lat, p.lng]
+      : data.segments[id.slice(0, 2)]?.[+id[5]] || [NaN, NaN];
+  };
   const locationLabel = (x) =>
     x.spot ? escape(x.spot.name) : x.section ? street(x.section) : site(x.i);
   const names = ["Available", "Limited", "Full"];
@@ -85,14 +86,14 @@
     '">' +
     name +
     "</button>";
-  const sectionOptions = (local) =>
-    Object.keys(data.segments)
-      .flatMap((k) =>
-        ["L", "R"].flatMap((side) =>
-          Array.from({ length: 8 }, (_, j) => k + "-" + side + "-" + j),
-        ),
+  const sectionOptions = (local, pilotOnly = false) =>
+    (window.segmentList || [])
+      .filter((x) =>
+        pilotOnly
+          ? x.pilot
+          : window.allowedSide?.(x.id, data.now).allowed !== false,
       )
-      .map((id) => option(id, street(id), local === id))
+      .map((x) => option(x.id, x.name, local === x.id))
       .join("");
   const row = (html) => "<div class=cvRow>" + html + "</div>";
   const note = (html) => "<p class=cvSub>" + html + "</p>";
@@ -106,11 +107,11 @@
     ) +
     "<div id=cv-preview></div>" +
     note(
-      "Keep faces and plates out of frame. Reduced photos are visible to staff and participants in this case for up to 24 hours.",
+      "Keep faces and plates out of frame. Reduced photos can be viewed by signed-in users for public reports and checked answers, or the owner for private complaints, for up to 24 hours.",
     );
   const near = (x) => {
     if (!fix) return false;
-    const [y, z] = point(x.section);
+    const [y, z] = x.spot ? [x.spot.lat, x.spot.lng] : point(x.section);
     return Math.hypot(fix.lat - y, (fix.lng - z) * 0.948) * 111200 <= 200;
   };
   const missing = "No reports yet.";
@@ -149,7 +150,10 @@
         "Content-Type": "application/json",
         "x-room": location.hash.slice(1),
         "x-studio": location.hash.slice(1),
-        ...(await window.parkAuth.headers()),
+        ...(await window.parkAuth?.headers?.()),
+        ...(Number.isInteger(selectedLot)
+          ? { "x-lot": String(selectedLot) }
+          : {}),
       },
       body: JSON.stringify({ op, user: user(), ...fields }),
       signal: AbortSignal.timeout(15000),
@@ -164,6 +168,7 @@
     if (op === "proof") return result;
     data = result;
     data.hotspots ??= [];
+    window.communityRecent = data.asks.filter((x) => x.reply?.active);
     if (
       JSON.stringify(window.communityHotspots) !== JSON.stringify(data.hotspots)
     ) {
@@ -191,7 +196,7 @@
       data.asks.filter((x) =>
         x.reply
           ? x.mine && x.reply.at > seen
-          : !x.mine && x.at > seen && near(x) && data.now - x.at < 600000,
+          : !x.mine && x.at > seen && near(x) && data.now < x.expires,
       ).length + issues;
     for (const el of document.querySelectorAll("[data-community-alerts]")) {
       el.hidden = !alerts;
@@ -218,9 +223,7 @@
   function gps() {
     if (!navigator.geolocation)
       return Promise.reject(
-        Error(
-          "Location unavailable. Use the demo option for an unchecked reply.",
-        ),
+        Error("Location unavailable. Try a GPS-enabled browser."),
       );
     return new Promise((resolve, reject) =>
       navigator.geolocation.getCurrentPosition(
@@ -233,12 +236,7 @@
           };
           resolve(fix);
         },
-        () =>
-          reject(
-            Error(
-              "Location unavailable. Allow GPS or send an unverified demo reply.",
-            ),
-          ),
+        () => reject(Error("Allow GPS to confirm your location.")),
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
       ),
     );
@@ -286,12 +284,15 @@
             : "Community request") +
           " · " +
           age(x.at) +
+          (x.etaMin ? " · Arrival " + when(x.at + x.etaMin * 60000) : "") +
           (near(x) ? " · Nearby" : ""),
       ) +
       (r
         ? row(
             "<strong>" +
               names[r.state] +
+              " · " +
+              escape(r.crowd || "") +
               '</strong><span class="cvTag">' +
               flag +
               "</span>",
@@ -320,7 +321,7 @@
                   )
                 : ""),
           )
-        : data.now - x.at >= 600000
+        : data.now >= x.expires
           ? note("Request closed")
           : x.mine
             ? note("Waiting for another nearby driver…")
@@ -330,34 +331,50 @@
   }
   function nearby() {
     const requests = data.asks.filter(
-      (x) => data.now - x.at < 600000 || x.mine || x.reply?.mine,
+      (x) => data.now < x.expires && !x.mine && !x.reply,
     );
     requests.sort((a, b) => Number(near(b)) - Number(near(a)));
+    const mine = data.asks.filter((x) => x.mine || x.reply?.mine);
     return (
-      "<form id=cv-ask>" +
-      label(
-        "Is a spot free here?",
-        "<select name=section>" + sectionOptions(context.section) + "</select>",
-      ) +
-      note(
-        "Left and right follow travel direction. Requests close after 10 minutes.",
-      ) +
       row(
-        "<button class=cvMain>Ask nearby drivers</button>" +
+        button(
+          fix ? "Turn off nearby alerts" : "Find nearby requests",
+          fix ? "stop" : "locate",
+          "",
+          "cvMain",
+        ) +
           button(
-            fix ? "Stop nearby alerts" : "Find nearby requests",
-            fix ? "stop" : "locate",
+            data.profile.badge + " · " + data.profile.points + " points",
+            "points",
           ),
       ) +
-      "</form>" +
       note(
-        fix
-          ? "Nearby requests appear first. Your location stays in memory unless you submit a GPS check."
-          : "Enable nearby alerts while this site is open. Only reply when parked.",
+        "Only reply while parked. Nearby requests appear first when location is on.",
       ) +
-      "<h3>Street checks</h3>" +
-      (requests.map(taskCard).join("") ||
-        note("No requests in the last 10 minutes."))
+      "<h3>Requests</h3>" +
+      (requests.map(taskCard).join("") || note("No open requests right now.")) +
+      "<h3>Your activity</h3>" +
+      (mine.map(taskCard).join("") ||
+        note("Ask locals to check a stretch of road.")) +
+      "<form id=cv-ask>" +
+      label(
+        "Where are you heading?",
+        "<select name=section required>" +
+          sectionOptions(context.section) +
+          "</select>",
+      ) +
+      label(
+        "I’ll arrive in",
+        "<select name=etaMin>" +
+          [15, 30, 60]
+            .map((n) => option(n, n + " minutes", n === (context.etaMin || 30)))
+            .join("") +
+          "</select>",
+      ) +
+      note(
+        "Requests stay open until 10 minutes after arrival. A reply doesn’t guarantee a space.",
+      ) +
+      "<button class=cvMain>Ask locals</button></form>"
     );
   }
   function answer() {
@@ -372,11 +389,14 @@
           names.map((s, i) => option(i, s)).join("") +
           "</select>",
       ) +
+      label(
+        "How busy is it?",
+        "<select name=crowd><option>Quiet</option><option selected>Normal</option><option>Busy</option></select>",
+      ) +
       photoField(true) +
       note(
         "A verified reply needs a photo from the last three minutes and a fresh GPS reading within 200 m. Exact coordinates are checked and discarded. A checked answer earns 10 points.",
       ) +
-      "<label class=cvToggle><input type=checkbox name=demo>Send unverified demo instead · no GPS, points or map update</label>" +
       row(
         "<button class=cvMain>Send answer</button>" + button("Back", "nearby"),
       ) +
@@ -393,7 +413,10 @@
     const initial = context.city
       ? "city:" + context.city
       : context.section || "" + (context.i ?? 0);
-    const spots = window.puneSpots || [];
+    const spots = [
+      ...(window.puneSpots || []),
+      ...(window.segmentList || []).filter((x) => !x.pilot),
+    ];
     const selected =
       spots.find((x) => x.id === context.city) ||
       window.parkingRules?.lookup(context.city);
@@ -417,7 +440,7 @@
             .join("") +
           "</select>",
       ) +
-      (spots.length
+      (lots.length
         ? label(
             "Search Pune parking",
             '<input type=search id=cv-spotSearch placeholder="Find a parking location">',
@@ -429,9 +452,9 @@
           lots
             .map((l, i) => option(i, l.name, initial === String(i)))
             .join("") +
-          sectionOptions(initial) +
+          sectionOptions(initial, true) +
           (selected ? mappedOption(selected, true) : "") +
-          (spots.length
+          (lots.length
             ? '<optgroup id=cv-places label="Pune parking">' +
               spots
                 .filter((x) => x !== selected)
@@ -443,16 +466,23 @@
           "</select>",
       ) +
       (context.charger ? note("Charger · " + escape(context.charger)) : "") +
+      "<div id=cv-location>" +
+      label("Floor · optional", "<input name=floor maxlength=25>") +
+      label("Bay · optional", "<input name=bay maxlength=25>") +
+      "</div>" +
       label(
-        "Details · optional",
-        '<textarea maxlength=220 name=note placeholder="What should the reviewer know?"></textarea>',
+        "Details",
+        '<textarea required maxlength=220 name=note placeholder="What should the reviewer know?"></textarea>',
       ) +
       photoField(false) +
       note(
-        (data.account
-          ? "This report will be tracked in your account."
-          : "Guest report · Track it on this browser.") +
-          " For city and street reports, the place, issue type and date appear in the public map summary. Avoid personal details. No authority is contacted automatically.",
+        "Photo required for blocked entrances, wrong parking and broken barriers.",
+      ) +
+      note(
+        "Keep personal details out of reports. Garage complaints go to the owner. Public issues appear on the map. " +
+          (data.mailEnabled
+            ? "A team inbox receives public reports and photos for testing."
+            : "Email is off. No agency will be contacted."),
       ) +
       row(
         "<button class=cvMain>Submit issue</button>" +
@@ -461,17 +491,56 @@
       "</form>"
     );
   }
-  function issueCard(x) {
+  function issueCard(x, publicCase = false) {
+    const details = [
+      x.floor && "Floor " + x.floor,
+      x.bay && "Bay " + x.bay,
+      x.charger,
+      x.note,
+      ...(x.details || []),
+    ].filter(Boolean);
+    const status = x.closedBy
+      ? "Closed by " + x.closedBy
+      : data.stages[x.stage];
+    const votes =
+      publicCase ||
+      (x.mine && Number.isInteger(x.i) && x.stage === 3 && !x.closedBy);
+    const choices = data.stages
+      .map((s, i) => ({ s, i }))
+      .filter(({ i }) => data.owner || i === x.stage || i === x.stage + 1);
     return (
-      "<article><div class=cvRow><b>" +
-      escape(x.category) +
-      "</b><span class=cvTag>" +
-      data.stages[x.stage] +
-      "</span></div>" +
+      "<article>" +
+      row(
+        "<b>" +
+          escape(x.category) +
+          "</b><span class=cvTag>" +
+          escape(status) +
+          "</span>",
+      ) +
       note(locationLabel(x) + " · " + escape(x.route) + " · " + when(x.at)) +
-      note(escape([x.charger, x.note].filter(Boolean).join(" · "))) +
+      note(
+        "Updated " +
+          when(x.updated) +
+          (x.delivery
+            ? " · " +
+              escape(x.delivery) +
+              (x.sentAt ? " " + when(x.sentAt) : "")
+            : ""),
+      ) +
+      (Number.isInteger(x.i)
+        ? ""
+        : note(
+            x.reporters +
+              " reported · " +
+              x.confirmations +
+              "/" +
+              x.threshold +
+              " confirmed fixed",
+          )) +
+      (details.length ? note(escape(details.join(" · "))) : "") +
       (x.proof ? button("View photo", "proof", x.id) : "") +
-      x.log
+      (x.after ? button("Latest photo", "after", x.id) : "") +
+      (x.log || [])
         .map((e) =>
           note(
             "<b>" +
@@ -483,19 +552,42 @@
           ),
         )
         .join("") +
-      (data.owner
+      (votes
+        ? '<form data-vote="' +
+          x.id +
+          '">' +
+          (publicCase
+            ? label(
+                "Current photo · optional",
+                '<input type=file name=photo accept="image/*" capture=environment>',
+              ) +
+              note(
+                "Voting checks GPS within 200 m. One vote per person. Photos are visible to signed-in users for up to 24 hours.",
+              )
+            : note("Respond within seven days of resolution.")) +
+          '<button class=cvMain value="yes">' +
+          (publicCase ? "Looks fixed now" : "Yes, fixed") +
+          '</button> <button value="no">Still a problem</button></form>'
+        : "") +
+      (x.canUpdate
         ? '<details><summary>Update case</summary><form data-case="' +
           x.id +
           '">' +
           label(
             "Status",
             "<select name=stage>" +
-              data.stages.map((s, i) => option(i, s, i === x.stage)).join("") +
+              choices
+                .map(({ s, i }) => option(i, s, i === x.stage + 1))
+                .join("") +
               "</select>",
           ) +
           label(
             "Reply to driver",
-            "<textarea name=remark maxlength=220></textarea>",
+            "<textarea required name=remark maxlength=220></textarea>",
+          ) +
+          label(
+            "After photo · optional",
+            '<input type=file name=photo accept="image/*" capture=environment>',
           ) +
           "<button class=cvMain>Save & notify</button></form></details>"
         : "") +
@@ -518,6 +610,19 @@
     const hotspots = Array.from(byPlace.values()).sort(
       (a, b) => b.count - a.count,
     );
+    if (!data.owner)
+      return (
+        "<h3>My cases</h3>" +
+        (items.map((x) => issueCard(x)).join("") || note(missing)) +
+        "<h3>Check a local repair</h3>" +
+        row(button(fix ? "Update location" : "Find nearby cases", "locate")) +
+        (fix
+          ? data.cases
+              .filter(near)
+              .map((x) => issueCard(x, true))
+              .join("") || note("No more cases within 200 m.")
+          : note("Use your location to confirm repairs near you."))
+      );
     if (hotspots.length && window.L)
       requestAnimationFrame(() => plot(hotspots));
     return (
@@ -555,7 +660,7 @@
                 .join(" · "),
           )
         : "") +
-      (items.map(issueCard).join("") || note(missing))
+      (items.map((x) => issueCard(x)).join("") || note(missing))
     );
   }
   function plot(items) {
@@ -629,7 +734,7 @@
       entries.length +
       " groups</span></div>" +
       note(
-        "Open community reports at mapped parking locations and curbs. Pins show approximate sites. Access, jurisdiction and reports need review.",
+        "Open community reports at mapped parking locations and roadside spots. Pins show approximate sites. Access, jurisdiction and reports need review.",
       ) +
       (entries.length
         ? "<div id=cv-hotspots class=cvPuneMap></div>" +
@@ -644,10 +749,7 @@
         ? row(
             button("Print PMC report", "print", "", "cvMain") +
               button("Download CSV", "csv"),
-          ) +
-          note(
-            "Review before sharing with Pune Municipal Corporation. Nothing is sent automatically.",
-          )
+          ) + note("Review before sharing with Pune Municipal Corporation.")
         : "") +
       entries
         .map(
@@ -770,6 +872,23 @@
           " rejected",
       ) +
       "</div>" +
+      "<h3>This week’s pilot leaders</h3>" +
+      note(
+        "Verified FC and JM Road checks since Monday, 00:00 IST. Aliases change each week.",
+      ) +
+      (data.leaderboard
+        .map((s, i) =>
+          row(
+            "<b>" +
+              (i + 1) +
+              ". " +
+              escape(s.alias) +
+              "</b> " +
+              s.points +
+              " points",
+          ),
+        )
+        .join("") || note("No verified checks yet this week.")) +
       note(
         "Earn 10 points for a fresh photo and nearby GPS check. Unlock Trusted scout at three checks and Road captain at ten. Rejected answers lose points, carry less weight and expire sooner. Three rejections suspend posting.",
       ) +
@@ -818,19 +937,18 @@
   }
   function draw() {
     stopMap();
-    const links = [
-      "nearby",
-      "issue",
-      "inbox",
-      "pmc",
-      "points",
-      ...(data.owner ? ["moderation"] : []),
-    ];
+    const links = data.owner
+      ? ["nearby", "issue", "inbox", "pmc", "points", "moderation"]
+      : ["issue", "inbox", "pmc"].includes(mode)
+        ? ["issue", "inbox", "pmc"]
+        : mode === "points"
+          ? ["nearby"]
+          : [];
     ui.innerHTML =
       "<div class=cvTitle><h2>" +
       titles[mode] +
       "</h2>" +
-      button("×", "close", "", "cvClose") +
+      button("Close", "close", "", "cvClose") +
       "</div><div class=cvNav>" +
       links
         .map((k) =>
@@ -838,7 +956,7 @@
             {
               nearby: "Street",
               issue: "Report",
-              inbox: "Inbox",
+              inbox: data.owner ? "Inbox" : "My cases & fixes",
               pmc: "Issue map",
               points: "Points",
               moderation: "Review",
@@ -867,22 +985,38 @@
         routeFilter = e.target.value;
         draw();
       };
-    if (get("spotSearch"))
-      get("spotSearch").oninput = (e) => {
-        const query = e.target.value.toLowerCase().trim();
-        const places = get("places");
-        places.innerHTML =
-          (window.puneSpots || [])
-            .filter((x) =>
-              (x.name + " " + x.area).toLowerCase().includes(query),
-            )
-            .slice(0, 60)
-            .map((x) => mappedOption(x))
-            .join("") || "<option disabled>No matching places</option>";
-        const select = places.parentElement;
-        if (query) select.selectedIndex = -1;
-        select.required = true;
+    if (get("spotSearch")) {
+      const form = get("issue"),
+        place = form.elements.place;
+      const update = () => {
+        get("location").hidden = !/^\d+$/.test(place.value);
+        get("photo").required = data.categories
+          .slice(0, 3)
+          .includes(form.elements.category.value);
       };
+      form.onchange = update;
+      update();
+      get("spotSearch").oninput = (e) => {
+        const q = e.target.value.trim().toLowerCase();
+        const all = [
+          ...lots.map((l, i) => ({ ...l, id: i, lot: true })),
+          ...(window.segmentList || []),
+          ...(window.puneSpots || []),
+        ];
+        const matches = all.filter((x) =>
+          (x.name + " " + (x.area || "")).toLowerCase().includes(q),
+        );
+        place.innerHTML =
+          matches
+            .slice(0, 150)
+            .map((x) =>
+              x.lot || x.pilot ? option(x.id, x.name) : mappedOption(x),
+            )
+            .join("") || "<option value=''>No matching places</option>";
+        place.required = true;
+        update();
+      };
+    }
     if (get("photo"))
       get("photo").onchange = async (e) => {
         const preview = get("preview");
@@ -945,8 +1079,8 @@
         draw();
         return;
       }
-      if (k === "proof") {
-        const result = await request("proof", { id });
+      if (k === "proof" || k === "after") {
+        const result = await request("proof", { id, after: k === "after" });
         const img = document.createElement("img");
         img.src = result.image;
         img.alt = "Evidence photo";
@@ -995,22 +1129,20 @@
       v = Object.fromEntries(new FormData(f));
     attempt(async () => {
       if (f.id === "cv-ask") {
-        await request("ask", { section: v.section });
-        message = "Request open for 10 minutes. Check here for the reply.";
+        await request("ask", { section: v.section, etaMin: +v.etaMin });
+        message = "Request sent. Check here for the reply.";
       }
       if (f.id === "cv-answer") {
         const proof = await reduce(get("photo").files[0]);
-        const loc = v.demo ? null : await gps();
+        const loc = await gps();
         await request("answer", {
           id: context.id,
           state: +v.state,
           fix: loc,
-          demo: !!v.demo,
+          crowd: v.crowd,
           ...proof,
         });
-        message = v.demo
-          ? "Demo reply sent. No points awarded."
-          : "Reply sent · 10 points earned";
+        message = "Reply sent · 10 points earned";
         mode = "nearby";
       }
       if (f.id === "cv-issue") {
@@ -1023,14 +1155,29 @@
           section: i === null && !v.place.startsWith("city:") ? v.place : null,
           i,
           note: v.note,
+          floor: v.floor,
+          bay: v.bay,
           charger: i === context.i ? String(context.charger ?? "") : "",
         });
         mode = "inbox";
         routeFilter = "My cases";
-        message =
-          "Sent to the " +
-          data.issues.find((x) => x.mine).route +
-          " demo inbox.";
+        message = "Report saved. Track updates here.";
+      }
+      if (f.dataset.vote) {
+        const id = f.dataset.vote;
+        const current = data.cases.find((x) => x.id === id);
+        const fields = current
+          ? {
+              ...(await reduce(v.photo?.size ? v.photo : null)),
+              fix: await gps(),
+            }
+          : {};
+        await request("confirmFixed", {
+          id,
+          fixed: e.submitter?.value === "yes",
+          ...fields,
+        });
+        message = "Response saved.";
       }
       if (f.dataset.case) {
         const id = f.dataset.case;
@@ -1038,6 +1185,7 @@
           id,
           stage: +v.stage,
           remark: v.remark,
+          ...(await reduce(v.photo?.size ? v.photo : null)),
           updated: data.issues.find((x) => x.id === id).updated,
         });
         message =
@@ -1056,7 +1204,12 @@
           old &&
           !inFlight &&
           get("error") &&
-          !ui.querySelector("details[open],img") &&
+          !ui.querySelector(
+            "details[open],img,input[type=file]:valid:required",
+          ) &&
+          ![...ui.querySelectorAll("input[type=file]")].some(
+            (el) => el.files.length,
+          ) &&
           ((mode === "nearby" &&
             JSON.stringify(old.asks) !== JSON.stringify(data.asks)) ||
             (mode === "inbox" &&
@@ -1065,7 +1218,10 @@
               JSON.stringify(old.hotspots) !== JSON.stringify(data.hotspots)))
         ) {
           const section = ui.querySelector("[name=section]")?.value;
-          if (section) context.section = section;
+          if (section) {
+            context.section = section;
+            context.etaMin = +ui.querySelector("[name=etaMin]").value;
+          }
           message = "New updates received";
           draw();
         }
@@ -1078,5 +1234,118 @@
     }
     setTimeout(poll, ui.open ? 9000 : 30000);
   }
-  poll();
+  window.parkingSignal = (section, state) =>
+    request("signal", { section, state });
+  window.askLocals = async (section, etaMin) => {
+    try {
+      await request("ask", { section, etaMin });
+    } catch (e) {
+      message = e.message;
+      return window.community("nearby", { section, etaMin });
+    }
+    context = { section, etaMin };
+    mode = "nearby";
+    message = "Request sent. Check here for the reply.";
+    if (!ui.open) ui.showModal();
+    draw();
+  };
+  window.communityPhoto = async (id) => {
+    if (!ui.open) ui.showModal();
+    mode = "photo";
+    ui.innerHTML =
+      button("Close", "close") + "<p role=status>Loading photo…</p>";
+    try {
+      const res = await request("proof", { id });
+      const image = document.createElement("img");
+      image.src = res.image;
+      image.alt = "Parking evidence";
+      ui.querySelector("p").replaceWith(image);
+    } catch (e) {
+      ui.querySelector("p").textContent = e.message;
+    }
+  };
+  window.ownerCases = async (element, lotId) => {
+    selectedLot = lotId;
+    const root = document.createElement("section");
+    root.className = "cvOwner";
+    root.innerHTML = "<p role=status>Loading complaints…</p>";
+    element.replaceChildren(root);
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    const render = () => {
+      const issues = data.issues
+        .filter(
+          (x) => Number.isInteger(x.i) && (lotId == null || x.i === lotId),
+        )
+        .sort((a, b) => b.updated - a.updated);
+      root.innerHTML =
+        row("<h2>Complaints</h2>" + button("Refresh", "refresh")) +
+        (issues.map((x) => issueCard(x)).join("") ||
+          note("No complaints for this lot."));
+      root.prepend(status);
+    };
+    const load = async () => {
+      try {
+        await Promise.all([request("list"), loadSites()]);
+        render();
+      } catch (e) {
+        root.innerHTML = button("Retry", "refresh");
+        status.textContent = e.message;
+        root.prepend(status);
+      }
+    };
+    root.onclick = async (event) => {
+      const action = event.target.closest("[data-do]");
+      if (!action) return;
+      const { do: k, id } = action.dataset;
+      if (k === "refresh") return load();
+      try {
+        const res = await request("proof", { id, after: k === "after" });
+        const img = document.createElement("img");
+        img.src = res.image;
+        img.alt = "Case evidence";
+        action.replaceWith(img);
+      } catch (e) {
+        status.textContent = e.message;
+      }
+    };
+    root.onsubmit = async (event) => {
+      event.preventDefault();
+      const form = event.target,
+        id = form.dataset.case,
+        v = Object.fromEntries(new FormData(form));
+      const updated = data.issues.find((x) => x.id === id)?.updated;
+      event.submitter.disabled = true;
+      try {
+        await request("update", {
+          id,
+          updated,
+          stage: +v.stage,
+          remark: v.remark,
+          ...(await reduce(v.photo?.size ? v.photo : null)),
+        });
+        status.textContent =
+          "Complaint updated. The driver can see your reply.";
+        render();
+      } catch (e) {
+        status.textContent = e.message;
+        event.submitter.disabled = false;
+      }
+      status.scrollIntoView({ block: "nearest" });
+    };
+    await load();
+  };
+  if (!location.pathname.endsWith("/owner.html")) {
+    const tab = document.querySelector("#driverTabs button:nth-child(3)");
+    if (tab) {
+      const badge = document.createElement("span");
+      badge.dataset.communityAlerts = "";
+      badge.hidden = true;
+      badge.setAttribute("aria-live", "polite");
+      tab.append(badge);
+    }
+    Promise.resolve(window.actorReady).then((actor) => {
+      if (actor?.role !== "guest") poll();
+    });
+  }
 })();

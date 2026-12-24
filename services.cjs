@@ -1,5 +1,5 @@
 const fs = require("node:fs");
-const { get, put, head } = require("@vercel/blob");
+const { get, put } = require("@vercel/blob");
 function service(name) {
   if (name === "community") return require("./community.cjs");
   if (name === "operations") return require("./operations.cjs");
@@ -11,12 +11,38 @@ function localDB(name) {
     ? JSON.parse(fs.readFileSync(file))
     : service(name).seed();
 }
-function done(db, kind, body, owner, save, uid) {
-  const result = service(kind).run(db, body, owner, uid);
-  if (!["list", "proof"].includes(body.op)) return save(db, result);
-  return result;
+function done(db, kind, body, actor, count) {
+  const admin = actor.role === "admin",
+    owner = actor.role === "owner";
+  const denied = () => {
+    throw Object.assign(Error("Access denied."), { status: 403 });
+  };
+  if (!actor.uid && !admin && body.op !== "list") denied();
+  if (kind === "community") {
+    if (
+      (["review", "suspend"].includes(body.op) && !admin) ||
+      (body.op === "update" && !owner && !admin)
+    )
+      denied();
+    return service(kind).run(db, body, actor, count);
+  }
+  if (body.op === "list" && owner)
+    return {
+      lots: db.lots
+        .filter((l) => l.applicant === actor.uid)
+        .map(({ applicant, ...l }) => l),
+    };
+  if (body.op === "lot" && owner) {
+    if (
+      db.lots.filter((l) => l.applicant === actor.uid && !l.active).length >= 5
+    )
+      throw Error("Five lots already awaiting review.");
+    return service(kind).run(db, body, true, actor.uid);
+  }
+  if (!admin && !["list", "purchase", "dispute"].includes(body.op)) denied();
+  return service(kind).run(db, body, admin);
 }
-function serveLocal(req, send, name) {
+function serveLocal(req, send, name, actor) {
   if (
     req.method !== "POST" ||
     req.headers["content-type"] !== "application/json" ||
@@ -28,57 +54,96 @@ function serveLocal(req, send, name) {
   req.on("data", (part) => (raw += part));
   req.on("end", async () => {
     try {
-      const uid =
-        name === "community" ? await require("./auth.cjs").identify(req) : null;
-      const result = done(
-        localDB(name),
-        name,
-        JSON.parse(raw),
-        req.socket.localAddress === "127.0.0.1",
-        (db, res) => {
-          const file = name + ".local.json";
-          fs.writeFileSync(file + ".tmp", JSON.stringify(db));
-          fs.renameSync(file + ".tmp", file);
-          return res;
-        },
-        uid,
-      );
+      const body = JSON.parse(raw),
+        db = localDB(name),
+        result = done(
+          db,
+          name,
+          body,
+          actor,
+          body.op === "issue" ? 3 + approvedLocal().length : undefined,
+        );
+      const save = (state) => {
+        const file = name + ".local.json";
+        fs.writeFileSync(file + ".tmp", JSON.stringify(state));
+        fs.renameSync(file + ".tmp", file);
+      };
+      if (!["list", "proof"].includes(body.op)) save(db);
+      if (name === "community" && body.op === "issue") {
+        const change = await require("./mailer.cjs").deliver(db, result);
+        if (change) {
+          // Local file I/O is synchronous, so re-read and merge after the network wait.
+          const latest = localDB(name);
+          if (mergeMail(latest, change)) save(latest);
+        }
+      }
       send(200, JSON.stringify(result));
     } catch (e) {
-      send(400, JSON.stringify({ error: e.message.slice(0, 180) }));
+      send(e.status || 400, JSON.stringify({ error: e.message.slice(0, 180) }));
     }
   });
 }
-async function load(name) {
+function mergeMail(db, change) {
+  const item = db.issues.find((x) => x.id === change.id);
+  if (item?.mail?.status !== "Queued") return false;
+  if (
+    change.mail.status === "Queued" &&
+    item.mail.attempts >= change.mail.attempts
+  )
+    return false;
+  item.mail = change.mail;
+  return true;
+}
+async function readBlob(name) {
   const item = await get(name + ".json", {
     access: "private",
     useCache: false,
   });
-  return item ? await new Response(item.stream).json() : service(name).seed();
+  if (!item) return { db: service(name).seed() };
+  if (!item.blob.etag || !item.stream) throw Error("Missing Blob revision.");
+  return { db: await new Response(item.stream).json(), etag: item.blob.etag };
 }
-async function runCloud(name, body, owner, uid) {
-  const path = name + ".json";
-  const write = !["list", "proof"].includes(body.op);
-  const meta = write ? await head(path).catch(() => null) : null;
-  const db = await load(name);
-  return done(
+async function load(name) {
+  return (await readBlob(name)).db;
+}
+async function runCloud(name, body, actor) {
+  const { db, etag } = await readBlob(name);
+  const result = done(
     db,
     name,
     body,
-    owner,
-    async (state, result) => {
-      await put(path, JSON.stringify(state), {
-        access: "private",
-        contentType: "application/json",
-        addRandomSuffix: false,
-        allowOverwrite: !!meta,
-        ...(meta ? { ifMatch: meta.etag } : {}),
-      });
-      if (name === "operations") expires = 0;
-      return result;
-    },
-    uid,
+    actor,
+    body.op === "issue" ? 3 + (await approvedCloud()).length : undefined,
   );
+  if (["list", "proof"].includes(body.op)) return result;
+  const save = (state, revision) =>
+    put(name + ".json", JSON.stringify(state), {
+      access: "private",
+      contentType: "application/json",
+      addRandomSuffix: false,
+      allowOverwrite: !!revision,
+      ...(revision ? { ifMatch: revision } : {}),
+    });
+  // Commit before sending. A conflicting initial write must never trigger mail.
+  const saved = await save(db, etag);
+  if (name === "operations") expires = 0;
+  if (name === "community" && body.op === "issue") {
+    const change = await require("./mailer.cjs").deliver(db, result);
+    if (change) {
+      try {
+        await save(db, saved.etag);
+      } catch {
+        // Another user may have written while the mail service was responding.
+        // Only merge the delivery receipt. Subsequent submissions retry queued
+        // cases using the same provider idempotency key on repeated conflicts.
+        try {
+          const latest = await readBlob(name);
+          if (mergeMail(latest.db, change)) await save(latest.db, latest.etag);
+        } catch {}
+      }
+    }
+  }
+  return result;
 }
 // Cache only the public directory. All writes still read fresh data.
 let directory,
@@ -93,4 +158,13 @@ async function approvedCloud() {
 function approvedLocal() {
   return service("operations").approved(localDB("operations"));
 }
-module.exports = { serveLocal, runCloud, approvedCloud, approvedLocal };
+module.exports = {
+  mergeMail,
+  done,
+  load,
+  localDB,
+  serveLocal,
+  runCloud,
+  approvedCloud,
+  approvedLocal,
+};

@@ -9,6 +9,7 @@ function appendLots(db, approved) {
       g.floors = Array.from({ length: site.floors }, (_, f) => {
         const half = Math.ceil(count / 2);
         return {
+          mode: site.reservedFloors?.includes(f) ? "reserved" : "walkin",
           w: Math.max(680, 80 + 60 * half),
           h: 420,
           lane: { pos: 180, reverse: false },
@@ -26,7 +27,7 @@ function appendLots(db, approved) {
       Object.assign(g, {
         price: site.price,
         quota: site.quota,
-        graceMinutes: site.grace,
+        graceMinutes: 15,
         overstayRate: site.overstay,
         opens: Number(hours?.[0] || 0),
         closes: Number(hours?.[1] || 24),

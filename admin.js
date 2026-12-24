@@ -151,6 +151,7 @@ function draw() {
     '<div id=handle title="Drag to resize"></div>',
   );
   paintPolicy();
+  window.paintRowTools?.();
   drawReference();
   const all = g.floors.flatMap((x) => x.bays).filter(parking);
   $("stats").textContent =
@@ -173,6 +174,7 @@ function draw() {
     $("changeKind").onchange = (e) => {
       remember();
       b.kind = e.target.value;
+      if (b.kind !== "EV") delete b.charger;
       draw();
     };
     $("changeMode").onchange = (e) => {
@@ -307,6 +309,7 @@ $("insert").onclick = () => {
         y,
         turn: false,
         kind: $("kind").value,
+        ...bayExtras(),
         mode: $("mode").value,
         num: num + 1,
         id: crypto.randomUUID(),
@@ -324,7 +327,7 @@ $("insert").onclick = () => {
 };
 $("add").onclick = () => {
   remember();
-  g.floors.push(frame());
+  g.floors.push({ ...frame(), mode: "walkin" });
   n = g.floors.length - 1;
   sel = null;
   fit();
@@ -379,7 +382,7 @@ $("save").onclick = async () => {
       return message(
         res.status === 409
           ? "Booking or layout changed. Reload before editing reserved bays."
-          : "Use your private studio link to publish, or check the layout.",
+          : "Check your access and layout. Choose at most two booking floors.",
       );
     localStorage.removeItem(draftKey());
     g.rev++;
@@ -406,17 +409,25 @@ window.onbeforeunload = (e) => {
   }
 };
 async function init() {
+  const actor = await actorReady;
   data = await (await fetch("/garages")).json();
   syncSites(data);
   $("site").innerHTML = options(locationsData.map((l) => l.name));
-  const requested = Number(new URLSearchParams(location.search).get("i"));
+  const requested =
+    actor.role === "owner"
+      ? actor.lotId
+      : Number(new URLSearchParams(location.search).get("i"));
   $("site").selectedIndex = data[requested] ? requested : 0;
   choose($("site").selectedIndex);
   $("back").href = "./" + location.hash;
-  if (location.hostname.endsWith("vercel.app") && !location.hash) {
-    $("save").disabled = true;
-    $("save").textContent = "Preview only";
-    message("Preview mode · Open your private studio link to publish.");
+  if (actor.role === "owner") {
+    $("site").hidden = true;
+    document.querySelector('[onclick^="staffLink"]').hidden = true;
+    $("back").href =
+      "owner.html" +
+      (location.search.includes("lot=") ? "?lot=" + actor.lotId : "");
+    $("back").textContent = "← My lots";
+    if (index !== actor.lotId) choose(actor.lotId);
   }
   setInterval(
     async () => {

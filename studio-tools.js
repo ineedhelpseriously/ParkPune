@@ -1,9 +1,9 @@
 const policySettings = [
-  ["quota", "Bookable %", 0, 100],
+  ["lastMinuteMinutes", "Last-minute · min", 15, 360],
   ["premiumPercent", "Premium %", 0, 100],
   ["opens", "Opens · hour", 0, 23],
   ["closes", "Closes · hour", 1, 24],
-  ["graceMinutes", "Grace · min", 1, 60],
+
   ["overstayRate", "Overstay ₹/h", 0, 500],
 ];
 function policyValues(lot) {
@@ -32,11 +32,10 @@ function paintPolicy() {
     };
   }
   const bays = floor().bays.filter(parking);
-  const max = Math.min(
-    bays.filter((b) => !["Closed", "Occupied", "Walk-in"].includes(b.mode))
-      .length,
-    g.quota ? Math.max(1, Math.floor((bays.length * g.quota) / 100)) : 0,
-  );
+  const max =
+    floor().mode === "reserved"
+      ? bays.filter((b) => !["Closed", "Occupied"].includes(b.mode)).length
+      : 0;
   document.getElementById("policyHint").textContent =
     max +
     " simultaneous reservations on this floor · ₹" +
@@ -56,7 +55,7 @@ function drawReference() {
   el.style.opacity = document.getElementById("fade").value / 100;
   document.getElementById("frame").prepend(el);
 }
-document.getElementById("traceFile").onchange = (e) => {
+document.getElementById("traceFile").onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   if (
@@ -66,6 +65,41 @@ document.getElementById("traceFile").onchange = (e) => {
   )
     return message("Choose a PNG, JPEG, WebP or PDF.");
   document.getElementById("clearTrace").click();
+  if (file.type === "application/pdf") {
+    const f = floor();
+    try {
+      if (file.size > 20000000) throw Error();
+      const pdf = await import("./node_modules/pdfjs-dist/build/pdf.mjs");
+      pdf.GlobalWorkerOptions.workerSrc =
+        "./node_modules/pdfjs-dist/build/pdf.worker.mjs";
+      const doc = await pdf.getDocument({
+        data: await file.arrayBuffer(),
+        isEvalSupported: false,
+      }).promise;
+      const number =
+        doc.numPages > 1
+          ? Number(prompt("Page number (1–" + doc.numPages + ")", "1"))
+          : 1;
+      const page = await doc.getPage(number),
+        box = page.getViewport({ scale: 1 }),
+        viewport = page.getViewport({
+          scale: 2000 / Math.max(box.width, box.height),
+        });
+      const canvas = document.createElement("canvas");
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvas, viewport }).promise;
+      await doc.destroy();
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve));
+      refs.set(f, { url: URL.createObjectURL(blob) });
+      if (f === floor()) draw();
+      return message("Page loaded locally. Draw rows over the plan.");
+    } catch {
+      return message(
+        "Could not read the PDF. Check the page or try a smaller image.",
+      );
+    }
+  }
   refs.set(floor(), {
     pdf: file.type === "application/pdf",
     url: URL.createObjectURL(file),

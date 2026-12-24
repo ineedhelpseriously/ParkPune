@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Entry scanner · ParkPune</title>
+    <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="booking.css" />
+    <link rel="stylesheet" href="role.css" />
+    <link rel="stylesheet" href="attendant.css" />
+  </head>
+  <body class="gate" data-role="gate">
+    <header>
+      <strong>ParkPune</strong>
+      <div id="account"></div>
+      <button id="theme" aria-label="Change theme"></button>
+    </header>
+    <main>
+      <small id="updated">Connecting…</small>
+      <h1>Entry scanner</h1>
+      <p id="result" role="status"></p>
+      <div class="gateGrid">
+        <div>
+          <section>
+            <button class="solid" id="scan">Scan QR</button
+            ><video id="video" muted playsinline hidden></video>
+            <form id="verify">
+              <input
+                id="code"
+                autocomplete="off"
+                placeholder="Paste check-in code"
+                aria-label="Check-in code"
+                required
+              /><button>Verify</button>
+            </form>
+          </section>
+          <section>
+            <h2>Booked cars inside</h2>
+            <div id="queue"></div>
+          </section>
+        </div>
+        <section>
+          <h2>Walk-in parking</h2>
+          <div id="floors"></div>
+        </section>
+      </div>
+      <dialog id="detail">
+        <button style="float: right" onclick="this.closest('dialog').close()">
+          Close
+        </button>
+        <div id="details"></div>
+        <p id="alert" role="status"></p>
+      </dialog>
+    </main>
+    <script src="node_modules/lucide/dist/umd/lucide.js"></script>
+    <script src="auth.js"></script>
+    <script src="role.js"></script>
+    <script src="model.js"></script>
+    <script src="/jsQR.js"></script>
+    <script src="attendant.js"></script>
+  </body>
+</html>

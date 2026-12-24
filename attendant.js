@@ -1,271 +1,276 @@
-const $ = (id) => document.getElementById(id);
-const ownerKey = location.hash.startsWith("#pass=")
-  ? ""
-  : location.hash.slice(1);
-const staff =
-  Boolean(ownerKey) || ["localhost", "127.0.0.1"].includes(location.hostname);
-$("ownerLink").href = "admin.html" + (ownerKey ? "#" + ownerKey : "");
+const $ = (id) => document.getElementById(id),
+  gate = document.body.dataset.role === "gate";
+let media = null,
+  site,
+  g,
+  user;
 const note = (s) => ($("result").textContent = s);
 const time = (v) =>
-  new Date(v).toLocaleTimeString("en-IN", {
+  new Date(v).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
     hour: "numeric",
     minute: "2-digit",
-    timeZone: "Asia/Kolkata",
   });
-const day = (v) => new Date(v + 19800000).toISOString().slice(0, 10);
-let scan = null,
-  media = null,
-  site = 0,
-  garages = [];
-async function api(op, data, i = site) {
+const stamp = (t) => time(t.a) + " – " + time(t.end) + " IST";
+const bay = (t) =>
+  "Floor " + (t.floor + 1) + " · Bay " + (t.prefix || "") + t.num;
+async function api(op, data) {
   const res = await fetch("/garages", {
     method: op ? "POST" : "GET",
-    headers: {
-      "Content-Type": "application/json",
-      "x-studio": ownerKey,
-      "X-Room": ownerKey,
-    },
-    body: op ? JSON.stringify({ op, i, data }) : undefined,
+    headers: { "Content-Type": "application/json" },
+    body: op ? JSON.stringify({ op, data, i: site }) : undefined,
     signal: AbortSignal.timeout(12000),
   });
+  const result = await res.json();
   if (!res.ok)
     throw Error(
-      {
-        403: "Open the private staff link to update floor counts.",
-        409: "Not available. Check the arrival window, occupancy or scanner status.",
-        422: "Vehicle, floor or bay does not match.",
-        404: "Invalid or expired check-in code.",
-      }[res.status] || "Could not update. Reconnect and retry.",
+      result.message ||
+        {
+          409: "This action is unavailable. Check the latest floor status.",
+          422: "Plate or bay does not match.",
+          403: "Outside your assigned area.",
+          404: "Check-in code not found.",
+        }[res.status] ||
+        "Could not update. Try again.",
     );
-  return res.json();
+  return result;
 }
 function queue() {
-  const now = Date.now(),
-    g = garages[site];
-  if (!g) return;
-  const list = [...g.bookings, ...g.history]
-    .filter(
-      (t) =>
-        day(t.a) === day(now) ||
-        ["overstay", "parked"].includes(t.state) ||
-        (t.state === "confirmed" && t.a - now <= 3600000),
-    )
+  const now = Date.now();
+  const list = g.bookings
+    .filter((t) => t.ref && (!gate || t.state !== "confirmed"))
     .sort((a, b) => a.a - b.a);
   $("updated").textContent =
-    time(now) + " IST · " + list.length + " visits today or in progress";
+    locationsData[site].name + " · " + time(now) + " IST · Demo";
   $("queue").innerHTML =
     list
-      .map((t) => {
-        const late = t.state === "overstay",
-          due = t.state === "confirmed" && t.a - now <= 900000;
-        const state = late
-          ? "Overstay · ₹" + t.fee
-          : due
-            ? now < t.a
-              ? "Arriving soon"
-              : "Check in by " + time(t.a + t.graceMinutes * 60000)
-            : t.state;
-        return `<div class=queueRow><div><strong>F${t.floor + 1} / Bay ${t.num}</strong> · ${time(t.a)} – ${time(t.end)}
- <p class="${late || t.flagged ? "warning" : due ? "emphasis" : ""}">${state}${t.flagged ? " · Misparked" : ""} · ${t.ref}</p></div>
- ${staff && g.bookings.includes(t) ? `<button data-flag="${t.ref}">${t.flagged ? "Clear flag" : "Flag bay"}</button>` : ""}</div>`;
+      .map(
+        (t) =>
+          `<div class=queueRow><div><b>${t.vehicle} · ${bay(t)}</b>${stamp(t)}<p><small class="${t.state === "overstay" ? "warning" : "emphasis"}">${t.state}${t.state === "overstay" ? " · " + Math.ceil((now - t.end) / 60000) + " min late" : ""}${t.flagged ? " · Flagged" : ""}</small></p></div><button data-ref="${t.ref}">View</button>${!gate && t.state === "overstay" ? '<button data-remind="' + t.ref + '">Remind driver</button>' : ""}</div>`,
+      )
+      .join("") || "<p>No active bookings here.</p>";
+  $("floors").innerHTML =
+    g.liveFloors
+      .map((x, f) => {
+        if (
+          gate
+            ? g.floors[f].mode !== "walkin"
+            : user.role !== "admin" && !user.floors.includes(f)
+        )
+          return "";
+        const full = x.status === "Full" || x.occupied >= x.capacity;
+        return `<div class=deskFloor><b>Floor ${f + 1} · ${full ? "Full" : x.capacity - x.occupied + " free"}</b><p>${x.occupied}/${x.capacity} used or reserved</p>
+ ${gate ? `<button class=solid data-floor=${f} data-delta=1 ${full ? "disabled" : ""}>Walk-in car in</button><button data-floor=${f} data-delta=-1 ${x.walkIns ? "" : "disabled"}>Car out</button>` : ""}
+ <button data-floor=${f} data-status="${x.manual ? "Auto" : "Full"}">${x.manual ? "Resume automatic count" : "Mark full for 30 min"}</button></div>`;
       })
-      .join("") ||
-    "<p>No visits yet. Book a bay from the driver map to start.</p>";
-  $("authHint").textContent = staff
-    ? "Set floor status for 30 minutes, or use Auto. Counts track walk-ins and scanned bookings."
-    : "Use a pass to check in or out. Only staff can change occupancy or flag bays.";
-  $("floors").innerHTML = g.liveFloors
-    .map(
-      (x, f) =>
-        `<div class=deskFloor><b>Floor ${f + 1} · ${x.status}</b><p>${x.occupied}/${x.capacity} occupied or held · ${x.entries} in · ${x.exits} out</p>${staff ? `<div>${["Auto", "Free", "Filling", "Full"].map((s) => `<button data-floor=${f} data-status="${s}" class="${(x.manual ? x.status : "Auto") === s ? "active" : ""}">${s}</button>`).join("")}</div><br><div><button data-floor=${f} data-delta=1>+ Walk-in</button><button data-floor=${f} data-delta=-1 ${x.walkIns ? "" : "disabled"}>− Walk-in</button><small>${x.walkIns} inside</small></div>` : ""}</div>`,
-    )
-    .join("");
+      .join("") || "<p>No matching floors.</p>";
 }
 async function refresh() {
   try {
-    garages = await api();
-    window.syncSites?.(garages);
-    if ($("site").length !== garages.length) {
-      $("site").replaceChildren(
-        ...garages.map(
-          (g, i) =>
-            new Option(locationsData[i]?.name || "Facility " + (i + 1), i),
-        ),
-      );
-      $("site").value = site;
-    }
+    const rows = await api();
+    syncSites(rows);
+    g = rows[site];
     queue();
   } catch {
-    $("updated").textContent = "Live feed disconnected. Retrying…";
+    $("updated").textContent = "Disconnected. Retrying…";
   }
 }
-$("site").onchange = () => {
-  site = +$("site").value;
-  scan = null;
-  $("check").hidden = true;
-  note("");
-  queue();
-};
+function panel(content, cls = "") {
+  $("detail").className = cls;
+  $("details").innerHTML = content;
+  $("alert").textContent = "";
+  if (!$("detail").open) $("detail").showModal();
+}
+function display(t, scan) {
+  const enter = !!scan,
+    park = !gate && t.state === "entered";
+  panel(`<h2>${t.vehicle}</h2><b>${bay(t)}</b><p>${stamp(t)} · ${t.state}</p>
+ ${enter || park ? `<form id=match><label><input type=checkbox required> Plate matches</label>${park ? "<label>Observed bay number<input id=num required type=number min=1></label>" : ""}<button class=solid>${enter ? "Allow entry" : "Confirm parked in bay " + t.num}</button></form>` : ""}
+ ${park ? "<button id=blocked>Bay is blocked</button>" : ""}
+ ${!enter && t.state !== "confirmed" ? "<button id=leave>Car left</button>" : ""}
+ ${!enter ? "<button id=flag>" + (t.flagged ? "Clear flag" : "Flag bay") + "</button>" : ""}
+ ${gate ? "" : "<div class=mapFrame><div class=blueprint id=plan></div></div>"}`);
+  if (!gate) {
+    drawUnits(
+      $("plan"),
+      g.floors[t.floor],
+      (b) => g.bookings.some((x) => x.id === b.id),
+      t.id,
+    );
+    $("plan").inert = true;
+    $("plan")
+      .querySelector(".selected")
+      ?.scrollIntoView({ block: "nearest", inline: "center" });
+  }
+  async function send(op) {
+    $("detail").inert = true;
+    try {
+      const r = await api(op, {
+        ref: t.ref,
+        scan,
+        matches: true,
+        vehicle: t.vehicle,
+        floor: t.floor,
+        num: op === "park" ? +$("num").value : t.num,
+      });
+      if (op === "enter")
+        panel(
+          "<h2>Allow in. Send to Floor " +
+            (r.floor + 1) +
+            "</h2><h3>" +
+            r.vehicle +
+            " · " +
+            bay(r) +
+            "</h3>" +
+            stamp(r),
+          "ok",
+        );
+      else {
+        $("detail").close();
+        note(
+          op === "blocked"
+            ? r.state === "refunded"
+              ? "No alternative. Full demo refund issued."
+              : "Move to " + bay(r)
+            : op === "leave"
+              ? "Departure recorded. Fee ₹" + (r.fee || 0)
+              : "Updated · " + bay(r),
+        );
+      }
+      await refresh();
+    } catch (e) {
+      if (op === "enter") invalid(e.message);
+      else $("alert").textContent = e.message;
+    } finally {
+      $("detail").inert = false;
+    }
+  }
+  if ($("match"))
+    $("match").onsubmit = (e) => {
+      e.preventDefault();
+      send(enter ? "enter" : "park");
+    };
+  for (const op of ["leave", "flag", "blocked"])
+    if ($(op))
+      $(op).onclick = () => {
+        if (
+          op === "blocked" &&
+          !confirm(
+            "Mark occupied and reassign this bay? If none is available, a full demo refund will be issued.",
+          )
+        )
+          return;
+        send(op);
+      };
+}
 document.addEventListener("click", async (e) => {
-  const btn = e.target.closest("[data-floor],[data-flag]");
-  if (!btn) return;
-  const { floor, status, flag, delta } = btn.dataset;
-  btn.disabled = true;
+  const b = e.target.closest("[data-ref],[data-remind],[data-floor]");
+  if (!b) return;
+  const { ref, remind, floor, status, delta } = b.dataset;
+  if (ref) return display(g.bookings.find((t) => t.ref === ref));
+  b.disabled = true;
   try {
-    if (flag) await api("flag", { ref: flag });
+    if (remind) await api("remind", { ref: remind });
     else
       await api("floor", {
         floor: +floor,
-        ...(delta ? { delta: +delta } : { status }),
+        status,
+        delta: delta ? +delta : undefined,
       });
-    note("Updated.");
+    note(
+      remind
+        ? "Reminder sent."
+        : delta === "1"
+          ? "Send walk-in to Floor " + (+floor + 1)
+          : "Floor updated.",
+    );
     await refresh();
   } catch (e) {
     note(e.message);
   } finally {
-    btn.disabled = false;
+    b.disabled = false;
   }
 });
-for (const car of ["MH12DE0001", "MH12EV0002", "MH14BK0003", "MH12SUV004"])
-  $("registration").add(new Option(car, car));
+function invalid(reason) {
+  panel("<h2>Not valid</h2>", "bad");
+  $("alert").textContent = reason;
+}
+async function verify(raw) {
+  closeCamera();
+  const m = /^PP1:(\d+):([a-f0-9]{32})$/.exec(raw.trim());
+  if (!m) return invalid("Use the driver's check-in code.");
+  if (+m[1] !== site) return invalid("This code is for another garage.");
+  try {
+    const t = await api("verify", { scan: m[2] });
+    $("code").value = "";
+    display(t, m[2]);
+  } catch (e) {
+    invalid(e.message);
+  }
+}
 function closeCamera() {
+  if (!gate) return;
   if (media) media.getTracks().forEach((t) => t.stop());
   media = null;
   $("video").srcObject = null;
   $("video").hidden = true;
   $("scan").textContent = "Scan QR";
 }
-async function verify(raw) {
-  closeCamera();
-  $("check").hidden = true;
-  scan = null;
-  const match = /^PP1:(\d+):([a-f0-9]{32})$/.exec(raw.trim());
-  if (!match) return note("Use a ParkPune booking code.");
-  const i = +match[1],
-    token = match[2];
-  try {
-    const t = await api("verify", { scan: token }, i);
-    site = i;
-    $("site").value = i;
-    queue();
-    $("code").value = "";
-    if (!["confirmed", "parked", "overstay"].includes(t.state))
-      return note("Pass inactive · " + t.state);
-    scan = { i, token, op: t.state === "confirmed" ? "park" : "leave" };
-    $("check").reset();
-    $("check").hidden = false;
-    $("car").textContent = t.vehicle + " · " + t.ref;
-    $("bay").textContent =
-      "Floor " +
-      (t.floor + 1) +
-      " · Bay " +
-      t.num +
-      " · " +
-      day(t.a) +
-      " · " +
-      time(t.a) +
-      " – " +
-      time(t.end) +
-      " IST";
-    $("change").textContent = scan.op === "park" ? "Mark parked" : "Mark left";
-    note(
-      scan.op === "park"
-        ? "Check in from " +
-            time(t.a) +
-            " to " +
-            time(t.a + t.graceMinutes * 60000) +
-            " IST. Compare the car and bay before confirming."
-        : "Checked in. Confirm departure when the car leaves.",
-    );
-  } catch (e) {
-    note(e.message);
-  }
-}
-$("verify").onsubmit = (e) => {
-  e.preventDefault();
-  verify($("code").value);
-};
-$("check").onsubmit = async (e) => {
-  e.preventDefault();
-  if (!scan) return;
-  $("change").disabled = true;
-  try {
-    const t = await api(
-      scan.op,
-      {
-        scan: scan.token,
-        vehicle: $("registration").value,
-        floor: +$("floor").value - 1,
-        num: +$("num").value,
-      },
-      scan.i,
-    );
-    scan = null;
-    $("check").hidden = true;
-    note(
-      t.state === "parked"
-        ? "Parked · Floor " + (t.floor + 1) + " · Bay " + t.num
-        : "Departure recorded. Bay released." +
-            (t.fee ? " Demo overstay fee ₹" + t.fee : ""),
-    );
-    await refresh();
-  } catch (e) {
-    note(e.message);
-  } finally {
-    $("change").disabled = false;
-  }
-};
-$("scan").onclick = async () => {
-  if (media) return closeCamera();
-  try {
-    if (!window.jsQR) throw Error();
-    media = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" } },
-      audio: false,
-    });
-    const stream = media,
-      v = $("video"),
-      canvas = document.createElement("canvas"),
-      ctx = canvas.getContext("2d", { willReadFrequently: true });
-    v.hidden = false;
-    v.srcObject = stream;
-    await v.play();
-    $("scan").textContent = "Stop camera";
-    const frame = () => {
-      if (media !== stream) return;
-      canvas.width = Math.min(720, v.videoWidth);
-      canvas.height = Math.round((canvas.width * v.videoHeight) / v.videoWidth);
-      ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
-      const code = jsQR(
-        ctx.getImageData(0, 0, canvas.width, canvas.height).data,
-        canvas.width,
-        canvas.height,
-      );
-      if (code) return verify(code.data);
-      setTimeout(frame, 180);
-    };
-    frame();
-  } catch {
-    closeCamera();
-    note("Camera unavailable. Paste the code from My bookings instead.");
-  }
-};
-window.addEventListener("pagehide", closeCamera);
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) closeCamera();
-  else refresh();
-});
-refresh().then(() => {
-  if (location.hash.startsWith("#pass=")) {
-    const value = location.hash.slice(6);
-    history.replaceState(null, "", location.pathname);
+if (gate) {
+  $("verify").onsubmit = (e) => {
+    e.preventDefault();
+    verify($("code").value);
+  };
+  $("scan").onclick = async () => {
+    if (media) return closeCamera();
     try {
-      verify(decodeURIComponent(value));
+      if (!window.jsQR) throw Error();
+      media = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+      const stream = media,
+        v = $("video"),
+        canvas = document.createElement("canvas"),
+        ctx = canvas.getContext("2d", { willReadFrequently: true });
+      v.hidden = false;
+      v.srcObject = stream;
+      await v.play();
+      $("scan").textContent = "Stop camera";
+      const frame = () => {
+        if (media !== stream) return;
+        canvas.width = Math.min(720, v.videoWidth);
+        canvas.height = Math.round(
+          (canvas.width * v.videoHeight) / v.videoWidth,
+        );
+        ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+        const code = jsQR(
+          ctx.getImageData(0, 0, canvas.width, canvas.height).data,
+          canvas.width,
+          canvas.height,
+        );
+        if (code) return verify(code.data);
+        setTimeout(frame, 180);
+      };
+      frame();
     } catch {
-      note("Invalid code");
+      closeCamera();
+      note("Camera unavailable. Paste the code from My bookings instead.");
     }
-  }
+  };
+}
+window.addEventListener("pagehide", closeCamera);
+window.actorReady.then((a) => {
+  user = a;
+  site = a.lotId ?? 0;
+  refresh();
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) closeCamera();
+    else refresh();
+  });
+  setInterval(() => {
+    if (!document.hidden) refresh();
+  }, 15000);
 });
-setInterval(() => {
-  if (!document.hidden) refresh();
-}, 10000);

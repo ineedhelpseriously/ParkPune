@@ -1,20 +1,83 @@
-// All prices and registration numbers here are simulations. Never collect bank details.
-function demoCheckout(g, b) {
-  const cars = ["MH12DE0001", "MH12EV0002", "MH14BK0003", "MH12SUV004"];
-  const preferred =
-    cars[
-      b.kind === "EV" ? 1 : b.kind === "Bike" ? 2 : b.kind === "SUV" ? 3 : 0
-    ];
-  return `<div class=paymentBox><label>Demo vehicle<select id=demoVehicle>${cars.map((c) => "<option " + (preferred === c ? "selected" : "") + ">" + c + "</option>").join("")}</select></label>
- <label class=nowToggle><input type=checkbox id=arriveNow> Start now instead</label>
- <p>UPI test mode · ₹${g.bookingRate ?? g.price}/hr including ${g.premiumPercent ?? 15}% reservation premium, rounded. No money moves.</p>
- <details><summary>Arrival and refund policy</summary><p>Check in within ${g.graceMinutes ?? 15} min of arrival. Cancel before parking for full credit. Missed arrivals return 50%. Overstay fees are ₹${g.overstayRate ?? 30}/hr per started 15 minutes. Credits are simulated.</p></details></div>`;
+// Registration numbers are private to the driver and assigned staff. No bank details.
+const bookingPolicy =
+  "Cancel any time. No refund. Slot is released 15 minutes after the start time.";
+function vehicleForm() {
+  const vehicles = garages[0]?.vehicles || [];
+  return `<label>Plate<input id=demoVehicle list=myPlates maxlength=16 placeholder="MH12AB1234" autocomplete=off value="${vehicles[0]?.vehicle || ""}" oninput="selectPlate(this.value)" style="width:65%"></label>
+ <datalist id=myPlates>${vehicles.map((v) => '<option value="' + v.vehicle + '">' + v.vehicleType + "</option>").join("")}</datalist>
+ <label>Vehicle type<select id=vehicleType>${["Car", "SUV", "Bike", "EV"].map((k) => "<option " + (vehicles[0]?.vehicleType === k ? "selected" : "") + ">" + k + "</option>").join("")}</select></label>`;
+}
+function selectPlate(value) {
+  const prev = garages[0]?.vehicles.find((v) => v.vehicle === value);
+  if (prev) $("vehicleType").value = prev.vehicleType;
+}
+function vehicleData() {
+  const vehicle = $("demoVehicle").value.toUpperCase().replace(/[ -]/g, "");
+  if (!/^[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{4}$/.test(vehicle))
+    throw Error("Enter an Indian plate such as MH12AB1234.");
+  return { vehicle, vehicleType: $("vehicleType").value };
+}
+function myVehicles() {
+  show(
+    "My vehicles",
+    `<p>Saved to your account. Assigned parking staff see the plate on your booking.</p>${(garages[0]?.vehicles || []).map((v, i) => "<p>" + v.vehicle + " · " + v.vehicleType + ' <button onclick="updateVehicle(' + i + ')">Remove</button></p>').join("")}<div class=paymentBox>${vehicleForm()}<button class=primary onclick="updateVehicle()">Save vehicle</button><p role=alert id=vehicleMsg></p></div><button onclick="tickets()">Back to bookings</button>`,
+  );
+}
+async function updateVehicle(index) {
+  try {
+    const remove = index !== undefined;
+    await api(
+      remove ? "removeVehicle" : "vehicle",
+      0,
+      remove ? garages[0].vehicles[index] : vehicleData(),
+    );
+    await loadLots();
+    myVehicles();
+  } catch (e) {
+    $("vehicleMsg").textContent = e.status
+      ? "Could not update. Maximum 10 vehicles. Try again."
+      : e.message;
+  }
+}
+function demoCheckout(g, b, last = false) {
+  return `<div class=paymentBox>${vehicleForm()}
+ <label class=nowToggle><input type=checkbox id=arriveNow ${last ? "checked disabled" : ""}> Start now${last ? " · Last-minute" : ""}</label>
+ <p>UPI test mode · ₹${g.bookingRate}/hr including ${g.premiumPercent}% premium. No money moves.</p>
+ <p>${bookingPolicy} Extend during the final 10 minutes. Overstay fees are ₹${g.overstayRate}/hr per started 15 minutes.</p></div>`;
+}
+async function extendVisit(n) {
+  const t = receipts[n],
+    rate = garages[t.i].bookingRate;
+  show(
+    "Extend your stay",
+    `<p>Bay ${t.num} · Ends ${passTime(t.end)} IST</p><p>Choose extra time and pay by simulated UPI.</p><div class=row>${[15, 30, 60].map((m) => '<button class=primary data-minutes="' + m + '">+' + m + " min · ₹" + (rate * m) / 60 + "</button>").join("")}</div><p id=extendError role=alert></p><button onclick="tickets()">My bookings</button>`,
+  );
+  modal.querySelectorAll("[data-minutes]").forEach(
+    (btn) =>
+      (btn.onclick = async () => {
+        modal.inert = true;
+        try {
+          const result = await api("extend", t.i, {
+            ref: t.ref,
+            minutes: +btn.dataset.minutes,
+          });
+          keepReceipt(result);
+          tickets();
+          await loadLots();
+        } catch (e) {
+          $("extendError").textContent = e.message;
+        } finally {
+          modal.inert = false;
+        }
+      }),
+  );
 }
 function updateReview(i, f, b, a, end, price) {
   const start = $("arriveNow").checked ? Date.now() : a;
   $("reviewCard").innerHTML = passHTML({
     i,
     floor: f,
+    prefix: garages[i].floors[f].prefix,
     num: b.num,
     kind: b.kind,
     a: start,
@@ -24,6 +87,7 @@ function updateReview(i, f, b, a, end, price) {
 }
 const statuses = {
   confirmed: "Confirmed",
+  entered: "Entered",
   parked: "Parked",
   overstay: "Overstay",
   "no-show": "Missed arrival",
@@ -43,10 +107,14 @@ function ticketExtras(t, n) {
  ${active && t.scan ? `<small>Show QR to the attendant</small><button onclick="copyGate(${n},this)">Copy check-in code</button>` : ""}
  <small>${state === "confirmed" ? "Check in by " + passTime(t.a + (t.graceMinutes ?? 15) * 60000) + " IST" : t.credit ? "₹" + t.credit + " demo credit" : t.fee ? "₹" + t.fee + " overstay fee" : ""}</small>
  ${t.flagged ? "<strong>Staff flagged this bay. Ask for assistance.</strong>" : ""}</div></div>
+ ${t.blockedNum ? `<p>Bay ${t.blockedNum} was blocked. ${state === "refunded" ? "Full demo refund issued." : "Use bay " + t.num + "."}</p>` : ""}
+ ${t.remindedAt && state === "overstay" ? "<p>Staff reminder · Please leave your bay.</p>" : ""}
+ ${t.charger ? `<small>${t.charger.connector} · ${t.charger.kw} kW</small>` : ""}
+ <small>${bookingPolicy} Extend from 10 minutes before departure.</small>
  <div class="ticketLinks">
  ${active ? `<a target=_blank rel=noreferrer href="https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}">Navigate</a><button onclick="window.saveCar(${t.i},${t.floor},${t.num},${t.end})">Save car</button>` : ""}
- ${active && t.scan ? `<button onclick="location.href='attendant.html#pass='+encodeURIComponent(gateCode(receipts[${n}]))">Gate check</button>` : ""}
- <button onclick="window.community('issue',{i:${t.i}})">Report issue</button>
+ ${["entered", "parked"].includes(state) ? `<button class=primary data-extend="${t.end}" onclick="extendVisit(${n})" ${Date.now() < t.end - 600000 || Date.now() >= t.end ? "disabled" : ""}>Extend</button>` : ""}
+  <button onclick="window.community('issue',{i:${t.i}})">Report issue</button>
  ${state === "completed" ? `<button onclick="rateGarage(${n})">Rate visit</button>` : ""}</div>`;
 }
 function gateCode(t) {
@@ -111,34 +179,22 @@ window.showWallet = function () {
   show(
     "Demo wallet",
     `<div class=payStats><span>UPI paid<b>₹${sum("price")}</b></span><span>Credits<b>₹${sum("credit")}</b></span><span>Overstay<b>₹${sum("fee")}</b></span></div>
- <p>Demo ledger on this device. No real charges or withdrawals.</p>${receipts.map((t, n) => `<div class=walletLine><b>${locationsData[t.i].name}</b> · ${passDate(t.a)}<p>${statuses[t.state] || "Booking"} · ₹${t.price} paid${t.credit ? " · ₹" + t.credit + " credited" : ""}${t.fee ? " · ₹" + t.fee + " fee" : ""}${t.stars ? " · " + t.stars + " ★" : ""}</p>${t.ref ? `<button onclick="const t=receipts[${n}];window.openDispute(t.i,t.ref,t.price)">Dispute</button>` : ""}</div>`).join("")}<button onclick="tickets()">My bookings</button>`,
+ <p>Demo ledger on this device. No real charges or withdrawals.</p>${receipts.map((t, n) => `<div class=walletLine><b>${locationsData[t.i].name}</b> · ${passDate(t.a)}<p>${statuses[t.state] || "Booking"} · ₹${t.price} paid${(t.extensions || []).map((x) => "<br>Includes " + x.minutes + " min extension · ₹" + x.price).join("")}${t.credit ? " · ₹" + t.credit + " credited" : ""}${t.fee ? " · ₹" + t.fee + " fee" : ""}${t.stars ? " · " + t.stars + " ★" : ""}</p>${t.ref ? `<button onclick="const t=receipts[${n}];window.openDispute(t.i,t.ref,t.price)">Dispute</button>` : ""}</div>`).join("")}<button onclick="tickets()">My bookings</button>`,
   );
 };
 function bookingSync(list) {
-  const local = readReceipts();
-  let changed = false;
+  const local = list.flatMap((g) => g.mine || []);
+  const changed = JSON.stringify(local) !== JSON.stringify(readReceipts());
   for (const t of local) {
-    if (!t.ref || !list[t.i]) continue;
-    const g = list[t.i];
-    const next = [...g.bookings, ...(g.history || [])].find(
-      (x) => x.ref === t.ref,
-    );
-    if (
-      next &&
-      ["state", "flagged", "fee", "credit", "stars"].some(
-        (k) => next[k] !== t[k],
-      )
-    ) {
-      Object.assign(t, next);
-      changed = true;
-    }
     if (!currentTicket(t)) continue;
     const mins = Math.ceil((t.end - Date.now()) / 60000);
     const event =
       t.state === "overstay"
-        ? "Overstay fee applies"
-        : mins > 0 && mins <= 15
-          ? "Parking ends in " + mins + " min"
+        ? t.remindedAt
+          ? "Staff reminder · Please leave your bay"
+          : "Overstay fee applies"
+        : mins > 0 && mins <= 10
+          ? "Parking ends in " + mins + " min · Extend?"
           : t.state === "confirmed" && Date.now() >= t.a
             ? "Check in before " + passTime(t.a + t.graceMinutes * 60000)
             : null;
@@ -147,7 +203,9 @@ function bookingSync(list) {
         "notice-" +
         t.ref +
         "-" +
-        (event.startsWith("Parking") ? "ending" : event);
+        (event.startsWith("Parking")
+          ? "ending" + t.end
+          : event + (t.remindedAt || ""));
       if (!sessionStorage.getItem(id)) {
         sessionStorage.setItem(id, "yes");
         const banner = document.createElement("button");
@@ -163,9 +221,13 @@ function bookingSync(list) {
     }
   }
   if (changed) {
-    localStorage.receipts = JSON.stringify(local);
+    receipts = local;
     updateNext();
-    if (modal.open && !modal.inert && modal.querySelector(".passActions"))
+    if (
+      modal.open &&
+      !modal.inert &&
+      modal.querySelector(".passActions, .walletOpen")
+    )
       tickets();
   }
 }

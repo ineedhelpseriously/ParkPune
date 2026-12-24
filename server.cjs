@@ -11,7 +11,7 @@ const generated = {
   "qr.js": assets.vendorPath("qr.js"),
   "jsQR.js": assets.vendorPath("jsQR.js"),
 };
-function serve(req, res) {
+async function serve(req, res) {
   const send = (code, body = "") => {
     res.writeHead(code);
     res.end(body);
@@ -29,13 +29,23 @@ function serve(req, res) {
       {
         json: "application/json",
         js: "text/javascript",
+        mjs: "text/javascript",
         css: "text/css",
         html: "text/html",
       }[path.split(".").pop()] + "; charset=utf-8",
     );
     return send(200, fs.readFileSync(path));
   }
-  if (!["reports", "garages", "operations", "community"].includes(path))
+  if (
+    ![
+      "me",
+      "segments",
+      "reports",
+      "garages",
+      "operations",
+      "community",
+    ].includes(path)
+  )
     return send(404);
   if (
     req.socket.localAddress !== "127.0.0.1" &&
@@ -43,9 +53,29 @@ function serve(req, res) {
   )
     return send(403);
   res.setHeader("Content-Type", "application/json");
+  let actor;
+  try {
+    actor = await require("./roles.cjs").actorFor(req, true);
+    if (path === "me" || path === "segments")
+      return send(
+        200,
+        JSON.stringify(
+          path === "me"
+            ? actor
+            : require("./segments.cjs").read(
+                require("./services.cjs").localDB("community"),
+                new URL(req.url, "http://localhost").searchParams.get("bbox"),
+              ),
+        ),
+      );
+  } catch (e) {
+    return send(e.status || 400, JSON.stringify({ error: e.message }));
+  }
+  if (req.method === "POST" && actor.role === "guest")
+    return send(403, JSON.stringify({ error: "Sign in with Google first." }));
   if (["operations", "community"].includes(path))
-    return require("./services.cjs").serveLocal(req, send, path);
-  if (path === "garages") return require("./garages.cjs")(req, send);
+    return require("./services.cjs").serveLocal(req, send, path, actor);
+  if (path === "garages") return require("./garages.cjs")(req, send, actor);
   function snapshot() {
     send(
       200,
@@ -75,9 +105,14 @@ function serve(req, res) {
 function listen(host) {
   http
     .createServer(serve)
-    .listen(4173, host, () =>
+    .listen(Number(process.env.PORT) || 4173, host, () =>
       console.log(
-        "http://" + host + ":4173/" + (host === "127.0.0.1" ? "" : "#" + token),
+        "http://" +
+          host +
+          ":" +
+          (process.env.PORT || 4173) +
+          "/" +
+          (host === "127.0.0.1" ? "" : "#" + token),
       ),
     );
 }

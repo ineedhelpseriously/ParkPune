@@ -3,21 +3,31 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width, initial-scale=1"
-  /><title>Garage studio · ParkPune</title
+  /><title>Floor map editor · ParkPune</title
   ><link rel="stylesheet" href="studio.css" />
-  <body class="studio">
+  <link rel="stylesheet" href="role.css" />
+  <body class="studio" data-role="editor">
+    <script src="auth.js"></script>
+    <script src="role.js"></script>
     <header>
       <button id="theme" title="Toggle color theme"></button
       ><a href="./" id="back">← Driver map</a
-      ><strong>ParkPune <span>/ Garage studio</span></strong
+      ><strong>ParkPune <span>/ Floor map editor</span></strong
       ><select id="site" aria-label="Facility"></select
-      ><button onclick="staffLink('operations.html')">Operations</button
-      ><button id="undo">Undo</button><button id="save">Publish layout</button>
+      ><button onclick="staffLink('operations.html')">Operations</button>
+      <div id="account"></div>
+      <button id="undo">Undo</button><button id="save">Publish layout</button>
     </header>
     <main>
       <aside>
         <h3>Floors</h3>
         <div id="floors"></div>
+        <label
+          ><input type="checkbox" id="reservedFloor" style="width: auto" />
+          Bookings only</label
+        ><label
+          >Number prefix<input id="prefix" maxlength="8" placeholder="B2-"
+        /></label>
         <button id="add">＋ Add floor</button
         ><button id="remove">Remove floor</button>
         <details>
@@ -96,17 +106,65 @@
         </div>
       </section>
       <aside>
-        <h3>Insert</h3>
+        <h3>Number a row</h3>
+        <button id="rowStart">Draw a row</button>
+        <div class="pair">
+          <label
+            >Count<input
+              type="number"
+              id="count"
+              value="6"
+              min="1"
+              max="200" /></label
+          ><label>Start<input type="number" id="first" min="1" /></label>
+        </div>
+        <label
+          >Direction<select id="angle">
+            <option>0°</option>
+            <option>90°</option>
+          </select></label
+        ><label
+          >Order<select id="order">
+            <option>Forward</option>
+            <option>Reverse</option>
+          </select></label
+        ><button id="acceptRow" disabled>Accept preview</button
+        ><button id="cancelRow" hidden>Cancel preview</button>
+        <h3>Bay settings</h3>
+        <label
+          >EV connector<select id="connector">
+            <option value="">No charger</option>
+            <option>CCS2</option>
+            <option>Type 2</option>
+            <option>CHAdeMO</option>
+            <option>Bharat AC-001</option>
+            <option>Bharat DC-001</option>
+          </select></label
+        ><label
+          >Power · kW<input
+            id="kw"
+            type="number"
+            min=".1"
+            step=".1"
+            max="1000"
+            value="7.4"
+        /></label>
         <label>Bay or object<select id="kind"></select></label
         ><label>Parking mode<select id="mode"></select></label
         ><label
           >Quantity<input type="number" min="1" value="1" id="qty" /></label
         ><button id="insert">＋ Add to floor</button>
+        <label
+          >Bulk edit · numbers<input
+            id="bulk"
+            placeholder="1-6, 9, 12" /></label
+        ><button id="applyBulk">Apply type and mode</button
+        ><button id="bulkClose">Close for maintenance</button>
         <h3 id="selection">Selection</h3>
         <div id="props"></div>
         <p>
-          Green bays are for low-emission vehicles. EV bays include charging.
-          Walk-in bays count toward current availability only.
+          Green bays are for low-emission vehicles. EV bays can include a
+          charger. Walk-in bays count toward current availability only.
         </p>
       </aside>
     </main>
@@ -114,5 +172,6 @@
     <script src="model.js"></script>
     <script src="studio-tools.js"></script>
     <script src="admin.js"></script>
+    <script src="rows.js"></script>
   </body>
 </html>

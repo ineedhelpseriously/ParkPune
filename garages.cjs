@@ -25,12 +25,25 @@ function validate(g) {
     return false;
   const ids = new Set();
   for (const f of g.floors) {
+    if (
+      !["reserved", "walkin"].includes(f.mode) ||
+      (f.prefix !== undefined &&
+        (typeof f.prefix !== "string" ||
+          !/^[A-Za-z0-9 -]{0,8}$/.test(f.prefix)))
+    )
+      return false;
     if (![f.w, f.h].every((x) => Number.isInteger(x) && x >= 120 && x <= 20000))
       return false;
     if (!laneFits(ensureLane(f), f.lane)) return false;
     const nums = new Set();
     for (const b of f.bays) {
       if (
+        (b.charger != null &&
+          (typeof b.charger.connector !== "string" ||
+            !/^[a-zA-Z0-9 +.()_-]{1,30}$/.test(b.charger.connector) ||
+            !Number.isFinite(b.charger.kw) ||
+            b.charger.kw <= 0 ||
+            b.charger.kw > 1000)) ||
         !kinds.includes(b.kind) ||
         !modes.includes(b.mode) ||
         typeof b.turn !== "boolean" ||
@@ -49,7 +62,7 @@ function validate(g) {
   }
   return true;
 }
-function mutate(db, body, owner, send, commit) {
+function mutate(db, body, actor, send, commit) {
   if (!body || !body.data || typeof body.data !== "object") return send(400);
   const { i, op, data } = body;
   if (!Number.isInteger(i) || !db[i]) return send(400);
@@ -58,14 +71,26 @@ function mutate(db, body, owner, send, commit) {
   lifecycle.initialize(g, now);
   let result = {};
   if (op === "publish") {
-    if (!owner) return send(403);
+    if (!lifecycle.authorize(actor, i, ["owner"])) return send(403);
     if (g.rev !== data.rev) return send(409);
-    g.floors = data.floors;
+    const prior = g.floors;
+    g.floors = structuredClone(data.floors);
     if (
       !Array.isArray(g.floors) ||
       g.floors.some((f) => !Array.isArray(f.bays))
     )
       return send(400);
+    if (g.floors.filter((f) => f.mode === "reserved").length > 2)
+      return send(400);
+    if (
+      g.floorEvents.some((e, n) => e?.walkIns && g.floors[n]?.mode !== "walkin")
+    )
+      return send(409);
+    for (const f of g.floors) {
+      f.mode ??= "walkin";
+      if (f.mode === "reserved")
+        for (const b of f.bays) if (b.mode === "Walk-in") b.mode = "Reservable";
+    }
     g.price = data.price;
     if (!lifecycle.config(g, data) || !validate(g)) return send(400);
     for (const t of g.bookings) {
@@ -73,14 +98,18 @@ function mutate(db, body, owner, send, commit) {
       const b = g.floors[t.floor]?.bays.find((b) => b.id === t.id);
       if (
         !b ||
+        g.floors[t.floor].mode !== "reserved" ||
+        g.floors[t.floor].prefix !== prior[t.floor].prefix ||
         JSON.stringify(b) !==
-          JSON.stringify(db[i].floors[t.floor].bays.find((b) => b.id === t.id))
+          JSON.stringify(prior[t.floor].bays.find((b) => b.id === t.id))
       )
         return send(409);
     }
     g.floorEvents = g.floors.map((f, k) => g.floorEvents[k] || {});
     g.rev++;
   } else if (op === "book") {
+    if (actor?.role !== "driver" || !actor.uid) return send(403);
+    if (!lifecycle.validVehicle(data)) return send(400);
     const { id, a, end, floor, attempt } = data;
     if (attempt !== undefined) {
       if (
@@ -92,7 +121,8 @@ function mutate(db, body, owner, send, commit) {
         return send(400);
       const existing = g.bookings.find((t) => t.attempt === attempt);
       if (existing)
-        return existing.id === id &&
+        return existing.uid === actor.uid &&
+          existing.id === id &&
           existing.floor === floor &&
           existing.a === a &&
           existing.end === end
@@ -105,7 +135,11 @@ function mutate(db, body, owner, send, commit) {
       !Number.isSafeInteger(end) ||
       a < now - 30000 ||
       a > now + 366 * 86400000 ||
-      (end - a) % 3600000 !== 0 ||
+      ((end - a) % 3600000 !== 0 &&
+        !(
+          Math.abs(a - now) <= 30000 &&
+          lifecycle.lastMinute(g, now).some((t) => t.id === id && t.end === end)
+        )) ||
       end <= a ||
       end - a > 21600000
     )
@@ -132,17 +166,24 @@ function mutate(db, body, owner, send, commit) {
       floor,
       num: b.num,
       ...lifecycle.createTicket(g, data, now),
+      uid: actor.uid,
+      vehicleType: data.vehicleType,
+      prefix: g.floors[floor].prefix,
+      charger: b.charger,
       kind: b.kind,
-      price: (g.bookingRate * (end - a)) / 3600000,
+      price: Math.round((g.bookingRate * (end - a)) / 36000) / 100,
       key: crypto.randomUUID(),
       attempt,
     };
     g.bookings.push(result);
   } else if (op === "recover") {
-    const t = g.bookings.find((t) => t.attempt && t.attempt === data.attempt);
+    if (actor?.role !== "driver" || !actor.uid) return send(403);
+    const t = g.bookings.find(
+      (t) => t.uid === actor.uid && t.attempt && t.attempt === data.attempt,
+    );
     return t ? send(200, JSON.stringify(t)) : send(404);
   } else {
-    const [code, payload] = lifecycle.action(g, op, data, owner, now);
+    const [code, payload] = lifecycle.action(g, op, data, actor, now, i);
     if (code) return send(code, JSON.stringify(payload ?? {}));
     result = payload;
   }
@@ -150,12 +191,18 @@ function mutate(db, body, owner, send, commit) {
   updated[i] = g;
   return commit(updated, result, i, g);
 }
-module.exports = (req, send) => {
+module.exports = (req, send, actor) => {
   require("./listing.cjs").appendLots(
     db,
     require("./services.cjs").approvedLocal(),
   );
-  const view = () => send(200, JSON.stringify(lifecycle.snapshot(db)));
+  const view = () => {
+    if (lifecycle.refresh(db)) {
+      fs.writeFileSync(file + ".tmp", JSON.stringify(db));
+      fs.renameSync(file + ".tmp", file);
+    }
+    send(200, JSON.stringify(lifecycle.snapshot(db, actor)));
+  };
   if (req.method === "GET") return view();
   if (
     req.method !== "POST" ||
@@ -170,7 +217,7 @@ module.exports = (req, send) => {
       return mutate(
         db,
         JSON.parse(buf),
-        req.socket.localAddress === "127.0.0.1",
+        actor,
         send,
         (updated, result, i, g) => {
           fs.writeFileSync(file + ".tmp", JSON.stringify(updated));

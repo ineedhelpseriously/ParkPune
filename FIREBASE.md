@@ -1,6 +1,6 @@
 # Google sign-in for parking reports
 
-ParkPune works in guest mode before Firebase is configured. Guest history is tied to the current browser. Sign in before submitting a report to track that report on other devices with the same Google account. Guest and account histories remain separate. Google sign-in grants no staff access.
+Guests can browse the map. Signed-in accounts default to driver. The server verifies each ID token and looks up staff assignments in private ROLE_SEED or roles.local.json. See README for the assignment format.
 
 ## Set up a Firebase web app
 
@@ -18,6 +18,6 @@ Only use public web configuration here. Keep service account files, CLI tokens, 
 
 ## Verify
 
-Open the public [driver map](https://parkpune.vercel.app/) without a private URL fragment. Choose **Sign in with Google** and allow the popup. Verify the button changes to **Sign out**. Test report history with a clearly marked sample on a development server in two separate browser profiles. Sign out and confirm the guest history returns. Private studio URLs skip Google login to avoid forwarding the staff access fragment to a popup.
+Open the landing page and choose Continue with Google. Verify the account opens the expected workspace. Sign out and check that direct staff links redirect to sign-in. Private admin links skip Firebase sign-in.
 
 The browser uses the [Firebase Web SDK](https://firebase.google.com/docs/web/alt-setup). The server [verifies ID tokens](https://firebase.google.com/docs/auth/admin/verify-id-tokens) against Google's public keys, the configured project and the Google provider. Reports use a hashed account identifier. The verifier checks token expiration without a separate revocation lookup. No Firebase database or service account is needed.

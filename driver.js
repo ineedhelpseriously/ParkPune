@@ -1,6 +1,8 @@
 let garages = [],
   view = null,
-  receipts = readReceipts();
+  receipts = [],
+  bookingActor = null;
+window.actorReady.then((a) => (bookingActor = a));
 for (const type of kinds.slice(0, 6))
   $("bayKind").add(
     new Option(
@@ -24,9 +26,15 @@ async function api(op, i, data) {
     body: op ? JSON.stringify({ op, i, data }) : undefined,
   });
   if (!res.ok)
-    throw Object.assign(Error("Could not update parking"), {
-      status: res.status,
-    });
+    throw Object.assign(
+      Error(
+        (await res.json().catch(() => ({}))).message ||
+          "Could not update parking. Refresh and try again.",
+      ),
+      {
+        status: res.status,
+      },
+    );
   return res.json();
 }
 function availableNow(b, g) {
@@ -132,13 +140,12 @@ function refreshLots() {
     total += free;
     const info = [
       distanceTo(l),
+      g.lastMinute?.length ? "Last-minute" : "",
       i === 2 ? "Surface" : "Covered",
       g.floors.some((f) => f.bays.some((b) => b.kind === "EV"))
         ? "EV charging"
         : "",
-      g.floors.some((f) => f.bays.some((b) => b.mode === "Walk-in"))
-        ? "Walk-ins"
-        : "",
+      g.floors.some((f) => f.mode === "walkin") ? "Walk-ins" : "",
     ]
       .filter(Boolean)
       .join(" · ");
@@ -196,6 +203,7 @@ modal.addEventListener("close", () => {
 });
 async function loadLots() {
   try {
+    await window.actorReady;
     const next = await api(),
       changed = JSON.stringify(garages) !== JSON.stringify(next);
     garages = next;
@@ -240,11 +248,18 @@ function openLot(i, f = -1, selected = null) {
     return;
   }
   const counts = countsFor(g);
-  if (!g.floors[f])
-    f = Math.max(
-      0,
-      counts.findIndex((c) => c > 0),
+  const reserved = g.floors.flatMap((o, n) =>
+    o.mode === "reserved" ? [n] : [],
+  );
+  if (!reserved.length) {
+    view = null;
+    presentFloor(
+      siteNames[i],
+      "<p>Walk-in only. No reservation floors are available.</p>",
     );
+    return;
+  }
+  if (!reserved.includes(f)) f = reserved.find((n) => counts[n]) ?? reserved[0];
   activeSite = i;
   highlight();
   mobileSummary();
@@ -267,12 +282,14 @@ function openLot(i, f = -1, selected = null) {
   presentFloor(
     `<span>${siteNames[i]}</span> <em>${free} free</em>`,
     `<p class="lotMeta">Demo · ₹${g.price}/hr walk-in · ₹${g.bookingRate}/hr reserved · ${g.opens}:00–${g.closes}:00 IST ${distanceTo(l) ? "· " + distanceTo(l) : ""} ${navigateLink(l)}</p>
- <div class=lotLinks><b>${stat.status} now · ${stat.occupied}/${stat.capacity} used</b><button onclick="forecast(${i})">Outlook</button><button onclick="chargers()">Chargers</button><button onclick="community('issue',{i:${i}})">Report</button></div>
- ${free ? "" : "<p>No matches for these filters, hours or quota. Try another floor or see Outlook.</p>"}
-  <div class="row floorNav"><button id=access>Entry &amp; exit ↗</button>${g.floors.map((_, n) => `<button class="${n === f ? "on" : ""}" onclick="openLot(${i},${n})" aria-label="Floor ${n + 1}, ${counts[n]} free"><span>F<span class=longFloor>loor </span>${n + 1}</span> <span class=bayCount>${counts[n]}</span></button>`).join("")}</div>
+ <div class=lotLinks><b>${stat.status} now · ${stat.occupied}/${stat.capacity} used</b><button onclick="community('issue',{i:${i}})">Report</button></div>
+ <small>Reservation floors: ${reserved.map((n) => n + 1).join(", ")} · ${reserved.some((n) => g.floors[n].bays.some((b) => b.charger || b.kind === "EV")) ? "EV bays" : "No EV bays"}</small>
+ ${(g.lastMinute || []).map((t, n) => `<button onclick="lastBooking(${i},${n})">Last-minute · Floor ${t.floor + 1}, bay ${t.num} · Start now until ${passTime(t.end)}</button>`).join("")}
+ ${free ? "" : "<p>No matches for these filters or hours. Try another floor.</p>"}
+  <div class="row floorNav"><button id=access>Entry &amp; exit ↗</button>${reserved.map((n) => `<button class="${n === f ? "on" : ""}" onclick="openLot(${i},${n})" aria-label="Floor ${n + 1}, ${counts[n]} free"><span>F<span class=longFloor>loor </span>${n + 1}</span> <span class=bayCount>${counts[n]}</span></button>`).join("")}</div>
  <div class=scrollplan><div class=blueprint id=layout></div></div>
  <p class="bayLegend">Gray = unavailable or filtered out<span>Swipe →</span></p>
- <section class=chooseTime><h3>${b ? "Bay #" + b.num + " · " + b.kind : "Choose a bay"} <em>Floor ${f + 1}</em></h3>
+ <section class=chooseTime><h3>${b ? "Bay #" + b.num + " · " + b.kind + (b.charger ? " · " + b.charger.connector + " " + b.charger.kw + " kW" : "") : "Choose a bay"} <em>Floor ${f + 1}</em></h3>
  <div class=timing>${[1, 2, 4].map((d) => `<button class="${d === +$("duration").value ? "on" : ""}" onclick="$('duration').value=${d};render();openLot(${i},${f},lastFloor.selected)">${d} hr <span>₹${g.bookingRate * d}</span></button>`).join("")}</div>
  <div class="row payRow"><b>${b ? "Bay " + b.num + " · " + b.kind + " · " + b.mode : ""}</b><button class="primary end" id=pay ${!live && !b ? "disabled" : ""}>${live ? "Choose booking time" : "Review · ₹" + g.bookingRate * $("duration").value + " demo"}</button></div>
  </section><small>Operating status and ownership unverified. No real booking or payment.</small><p id=choiceError></p>`,
@@ -404,10 +421,17 @@ function openLot(i, f = -1, selected = null) {
         s.scrollTo(x, y);
       };
     });
+  if (bookingActor?.role !== "driver") {
+    $("pay").disabled = false;
+    $("pay").textContent = "Sign in to book";
+    $("pay").onclick = () => location.assign("/");
+    return;
+  }
   $("pay").onclick = async () => {
     if (live) {
       if (choice === "walk") choice = "all";
-      focusRoad(l.road);
+      if (roads.includes(l.road)) focusRoad(l.road);
+      else overview = true;
       $("book").click();
       openLot(i, f, selected);
       $("lot-day").focus();
@@ -418,96 +442,113 @@ function openLot(i, f = -1, selected = null) {
         "Choose a future time and select a free bay.";
       return;
     }
-    const a = start(),
-      finish = end(),
-      price = (g.bookingRate ?? g.price) * +$("duration").value;
-    view = null;
-    show(
-      "Review booking",
-      `<div id=reviewCard>${passHTML({ i, floor: f, num: b.num, kind: b.kind, a, end: finish, price })}</div>${demoCheckout(g, b)}\n<div class=row><button id=editChoice>Change bay</button><button class="primary end" id=confirmBook>Simulate UPI · ₹${price}</button></div><p id=err role=alert></p>`,
-    );
-    $("arriveNow").onchange = () => updateReview(i, f, b, a, finish, price);
-    $("editChoice").onclick = () => openLot(i, f, b.id);
-    $("confirmBook").onclick = async () => {
-      const action = $("confirmBook");
-      if (action.disabled) return;
-      action.disabled = true;
-      const chosen = $("arriveNow").checked ? Date.now() : a;
-      if (!$("arriveNow").checked && a <= Date.now())
-        return ($("err").textContent =
-          "This time has passed. Close this window and choose another arrival.");
-      const request = {
-        floor: f,
-        id: b.id,
-        a: chosen,
-        vehicle: $("demoVehicle").value,
-        end: chosen + finish - a,
-        rev: g.rev,
-        attempt: crypto.randomUUID(),
-      };
-      const pending = "request-" + request.attempt;
-      try {
-        localStorage.setItem(pending, JSON.stringify({ i, request }));
-      } catch {
-        return ($("err").textContent =
-          "Device storage is unavailable. No booking was sent.");
-      }
-      modal.inert = true;
-      try {
-        const receipt = await api("book", i, request);
-        receipt.kind = b.kind;
-        keepReceipt(receipt, pending);
-        tickets(receipt.key);
-        await loadLots();
-      } catch (e) {
-        if (e.status === 409 || e.status === 400) {
-          localStorage.removeItem(pending);
-          $("err").textContent =
-            "This choice is no longer available. Check the updated layout and time.";
-          await loadLots();
-        } else {
-          $("err").textContent =
-            "Confirmation interrupted. Open My bookings to check the result before trying again.";
-          $("editChoice").textContent = "Check bookings";
-          $("editChoice").onclick = tickets;
-        }
-      } finally {
-        modal.inert = false;
-      }
+    checkout(i, f, b, start(), end());
+  };
+}
+function lastBooking(i, n) {
+  if (bookingActor?.role !== "driver") return location.assign("/");
+  const g = garages[i],
+    t = g.lastMinute[n];
+  if (!t || t.end < Date.now() + g.lastMinuteMinutes * 60000)
+    return alert("Offer expired. Refresh for new times.");
+  checkout(
+    i,
+    t.floor,
+    g.floors[t.floor].bays.find((b) => b.id === t.id),
+    Date.now(),
+    t.end,
+    true,
+  );
+}
+function checkout(i, f, b, a, finish, last = false) {
+  const g = garages[i],
+    price = Math.round((g.bookingRate * (finish - a)) / 36000) / 100;
+  view = null;
+  show(
+    "Review booking",
+    `<div id=reviewCard>${passHTML({ i, floor: f, num: b.num, prefix: g.floors[f].prefix, kind: b.kind, a, end: finish, price })}</div>${demoCheckout(g, b, last)}\n<div class=row><button id=editChoice>Change bay</button><button class="primary end" id=confirmBook>Simulate UPI · ₹${price}</button></div><p id=err role=alert></p>`,
+  );
+  $("arriveNow").onchange = () => updateReview(i, f, b, a, finish, price);
+  $("editChoice").onclick = () => openLot(i, f, b.id);
+  $("confirmBook").onclick = async () => {
+    const action = $("confirmBook");
+    if (action.disabled) return;
+    let vehicle;
+    try {
+      vehicle = vehicleData();
+    } catch (e) {
+      $("err").textContent = e.message;
+      return;
+    }
+    action.disabled = true;
+    const chosen = $("arriveNow").checked ? Date.now() : a;
+    if (!$("arriveNow").checked && a <= Date.now())
+      return ($("err").textContent =
+        "This time has passed. Close this window and choose another arrival.");
+    const request = {
+      floor: f,
+      id: b.id,
+      a: chosen,
+      ...vehicle,
+      end: last ? finish : chosen + finish - a,
+      rev: g.rev,
+      attempt: crypto.randomUUID(),
     };
+    const pending = "request-" + request.attempt;
+    try {
+      sessionStorage.setItem(
+        pending,
+        JSON.stringify({ i, uid: bookingActor.uid }),
+      );
+    } catch {
+      return ($("err").textContent =
+        "Device storage is unavailable. No booking was sent.");
+    }
+    modal.inert = true;
+    try {
+      const receipt = await api("book", i, request);
+      receipt.kind = b.kind;
+      keepReceipt(receipt, pending);
+      tickets(receipt.key);
+      await loadLots();
+    } catch (e) {
+      if (e.status === 409 || e.status === 400) {
+        sessionStorage.removeItem(pending);
+        $("err").textContent =
+          "This choice is no longer available. Check the updated layout and time.";
+        await loadLots();
+      } else {
+        $("err").textContent =
+          "Confirmation interrupted. Open My bookings to check the result before trying again.";
+        $("editChoice").textContent = "Check bookings";
+        $("editChoice").onclick = tickets;
+      }
+    } finally {
+      modal.inert = false;
+    }
   };
 }
 function readReceipts() {
-  try {
-    return JSON.parse(localStorage.receipts || "[]").filter(
-      (t) =>
-        t &&
-        locationsData[t.i] &&
-        [t.num, t.a, t.end, t.price, t.floor].every(Number.isFinite),
-    );
-  } catch {
-    return [];
-  }
+  return receipts.slice();
 }
 function keepReceipt(receipt, pending) {
-  receipts = readReceipts().filter((t) => t.key !== receipt.key);
+  receipts = receipts.filter((t) => t.key !== receipt.key);
   receipts.push(receipt);
-  localStorage.receipts = JSON.stringify(receipts);
-  localStorage.removeItem(pending);
+  if (pending) sessionStorage.removeItem(pending);
 }
 async function recoverBooking(id) {
   const pending = "request-" + id;
-  const raw = localStorage.getItem(pending);
+  const raw = sessionStorage.getItem(pending);
   if (!raw) return tickets();
-  const { i, request } = JSON.parse(raw);
+  const { i } = JSON.parse(raw);
   try {
-    const t = await api("recover", i, { attempt: request.attempt });
+    const t = await api("recover", i, { attempt: id });
     keepReceipt(t, pending);
     tickets();
   } catch (e) {
     if (e.status === 404) {
       if (confirm("No active reservation found. Dismiss this check?"))
-        localStorage.removeItem(pending);
+        sessionStorage.removeItem(pending);
       tickets();
     } else alert("Connection unavailable. Try checking again later.");
   }
@@ -518,6 +559,7 @@ modal.addEventListener("cancel", (e) => {
 modal.addEventListener("close", () => (view = null));
 function currentTicket(t) {
   return (
+    t.state === "entered" ||
     t.state === "parked" ||
     t.state === "overstay" ||
     ((!t.state || t.state === "confirmed") &&
@@ -526,10 +568,19 @@ function currentTicket(t) {
   );
 }
 function tickets(newKey) {
+  if (bookingActor?.role !== "driver")
+    return show(
+      "My bookings",
+      '<p>Sign in to book a bay or view your tickets.</p><a href="/">Sign in</a>',
+    );
   view = null;
   receipts = readReceipts();
-  const pending = Object.keys(localStorage)
-    .filter((k) => /^request-[0-9a-f-]{36}$/.test(k))
+  const pending = Object.keys(sessionStorage)
+    .filter(
+      (k) =>
+        /^request-[0-9a-f-]{36}$/.test(k) &&
+        JSON.parse(sessionStorage[k]).uid === bookingActor.uid,
+    )
     .map(
       (k) =>
         `<button onclick="recoverBooking('${k.slice(8)}')">Check interrupted booking</button>`,
@@ -545,16 +596,16 @@ function tickets(newKey) {
       (x, y) => Number(y.t.key === newKey) - Number(x.t.key === newKey),
     );
   const past = entries
-    .filter(({ t }) => !currentTicket(t) && t.state !== "cancelled")
+    .filter(({ t }) => !currentTicket(t))
     .sort((x, y) => y.t.end - x.t.end);
   const cards = (list) => list.map(({ t, n }) => passHTML(t, n)).join("");
   show(
     newKey ? "Demo booking confirmed" : "My bookings",
-    '<button class=walletOpen onclick="showWallet()">Wallet &amp; credits</button>' +
+    '<button class=walletOpen onclick="myVehicles()">My vehicles</button><details><summary>Advanced</summary><button onclick="showWallet()">Demo wallet</button></details>' +
       pending +
       (upcoming.length
         ? cards(upcoming)
-        : "<p>No upcoming demo bookings on this device.</p>") +
+        : "<p>No upcoming bookings. Find parking on the map.</p>") +
       (past.length
         ? "<details><summary>Past bookings (" +
           past.length +
@@ -562,7 +613,7 @@ function tickets(newKey) {
           cards(past) +
           "</details>"
         : "") +
-      "<small>Device-only demo tickets. No actual parking or payment.</small>",
+      "<small>UPI test mode. No actual parking or payment.</small>",
   );
   drawCodes();
   modal.scrollTop = 0;
@@ -578,7 +629,7 @@ async function cancelTicket(n) {
         (t.floor + 1) +
         ", bay " +
         t.num +
-        "?",
+        "? No refund. This releases your bay immediately.",
     )
   )
     return;
@@ -745,6 +796,14 @@ const timing = (t) => {
   return (Date.now() < t.a ? "Starts in " : "Ends in ") + duration;
 };
 function updateNext() {
+  document
+    .querySelectorAll("[data-extend]")
+    .forEach(
+      (b) =>
+        (b.disabled =
+          Date.now() < +b.dataset.extend - 600000 ||
+          Date.now() >= +b.dataset.extend),
+    );
   const t = readReceipts()
     .filter((t) => currentTicket(t))
     .sort((a, b) => a.a - b.a)[0];
@@ -764,7 +823,7 @@ function passHTML(t, n) {
   return `<article class="pass card">
  <div class=stub><div class=passTop><span>ParkPune / DEMO</span><span ${review ? "" : "data-timer=" + n}>${review ? title : timing(t)}</span></div>
  <h3>${locationsData[t.i].name}</h3>
- <div class=passNumbers><div><small>FLOOR</small>${String(t.floor + 1).padStart(2, "0")}</div><span>→</span><div><small>BAY</small>${String(t.num).padStart(2, "0")}</div><div class=passPrice><small>${kind.toUpperCase()} · ${(t.end - t.a) / 3600000} HR</small>₹${t.price}</div></div></div>
+ <div class=passNumbers><div><small>FLOOR</small>${String(t.floor + 1).padStart(2, "0")}</div><span>→</span><div><small>BAY</small>${(t.prefix || "") + String(t.num).padStart(2, "0")}</div><div class=passPrice><small>${kind.toUpperCase()} · ${Math.round((t.end - t.a) / 60000)} MIN</small>₹${t.price}</div></div></div>
  <div class=passTimes>${[t.a, t.end].map((v, j) => `<div><small>${j ? "DEPARTURE" : "ARRIVAL"} · IST</small><b>${passTime(v)}</b>${passDate(v)}</div>`).join("")}</div>
  ${
    review
@@ -790,14 +849,19 @@ function again(n) {
   const t = receipts[n];
   choice = "all";
   $("bayKind").value = kinds.slice(0, 6).includes(t.kind) ? t.kind : "";
-  $("duration").value = (t.end - t.a) / 3600000;
+  $("duration").value = Math.max(
+    1,
+    Math.min(6, Math.ceil((t.end - t.a) / 3600000)),
+  );
   $("day").value = new Date(Date.now() + 19800000 + 3600000)
     .toISOString()
     .slice(0, 10);
   $("hour").value = +new Date(Date.now() + 19800000 + 3600000)
     .toISOString()
     .slice(11, 13);
-  focusRoad(locationsData[t.i].road);
+  if (roads.includes(locationsData[t.i].road))
+    focusRoad(locationsData[t.i].road);
+  else overview = true;
   $("book").click();
   openLot(t.i, t.floor, t.id);
 }
@@ -872,7 +936,7 @@ function savePass(n) {
   text("FLOOR", 56, 277, 26);
   text("BAY", 480, 277, 26);
   text(String(t.floor + 1).padStart(2, "0"), 48, 414, 135);
-  text(String(t.num).padStart(2, "0"), 472, 414, 135);
+  text((t.prefix || "") + String(t.num).padStart(2, "0"), 472, 414, 135);
   for (let x = 0; x < 960; x += 32) {
     c.beginPath();
     c.arc(x, 476, 6, 0, 7);
@@ -886,7 +950,10 @@ function savePass(n) {
     text(passDate(v), x, 683, 32, "white");
   });
   text(
-    (t.end - t.a) / 3600000 + " hr     /     ₹" + t.price + " simulated",
+    Math.round((t.end - t.a) / 60000) +
+      " min     /     ₹" +
+      t.price +
+      " simulated",
     56,
     785,
     34,

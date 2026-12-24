@@ -58,7 +58,9 @@ async function identify(req) {
       payload.email_verified !== true
     )
       throw Error();
-    return payload.sub;
+    if (typeof payload.email !== "string" || !payload.email.includes("@"))
+      throw Error();
+    return { uid: payload.sub, email: payload.email.trim().toLowerCase() };
   } catch {
     throw Error("Unable to verify Google sign-in. Sign in again and retry.");
   }

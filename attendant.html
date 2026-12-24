@@ -2,72 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Gate desk · ParkPune</title>
-    <link rel="stylesheet" href="studio.css" />
-    <link rel="stylesheet" href="booking.css" />
+    <title>ParkPune</title>
+    <meta http-equiv="refresh" content="0;url=/" />
   </head>
-  <body class="gate">
-    <header>
-      <a href="./">← Driver map</a><strong>ParkPune / Gate desk</strong
-      ><a id="ownerLink" href="admin.html">Studio</a
-      ><button id="theme"></button>
-    </header>
-    <main>
-      <div class="shiftBar">
-        <div>
-          <small>ATTENDANT · DEMO</small>
-          <h1>Today’s shift</h1>
-        </div>
-        <select aria-label="Garage" id="site"></select>
-      </div>
-      <div class="gateGrid">
-        <section>
-          <h2>Check a vehicle</h2>
-          <p>Scan the driver’s booking pass or paste their check-in code.</p>
-          <button id="scan" class="solid">Scan QR</button>
-          <video id="video" muted playsinline hidden></video>
-          <form id="verify">
-            <input
-              id="code"
-              autocomplete="off"
-              placeholder="PP1:…"
-              aria-label="Check-in code"
-              required
-            /><button>Verify</button>
-          </form>
-          <p id="result" role="status"></p>
-          <form id="check" hidden>
-            <h3 id="car"></h3>
-            <p id="bay"></p>
-            <label
-              >Confirm observed vehicle<select id="registration" required>
-                <option value="">Select plate</option>
-              </select></label
-            >
-            <div class="gatePair">
-              <label
-                >Floor<input type="number" id="floor" min="1" required /></label
-              ><label
-                >Bay<input type="number" id="num" min="1" required
-              /></label>
-            </div>
-            <button id="change" class="solid">Mark parked</button>
-          </form>
-          <h2>Floor status</h2>
-          <p id="authHint"></p>
-          <div id="floors"></div>
-        </section>
-        <section>
-          <h2>Arrivals & departures</h2>
-          <p id="updated">Connecting…</p>
-          <div id="queue"></div>
-        </section>
-      </div>
-    </main>
-    <script src="node_modules/lucide/dist/umd/lucide.js"></script>
-    <script src="model.js"></script>
-    <script src="/jsQR.js"></script>
-    <script src="attendant.js"></script>
+  <body>
+    <a href="/">Continue to ParkPune</a>
   </body>
 </html>

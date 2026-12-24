@@ -1,5 +1,15 @@
 const files = [
   "index.html",
+  "driver.html",
+  "owner.html",
+  "owner.js",
+  "gate.html",
+  "floor.html",
+  "attendant.css",
+  "role.js",
+  "role.css",
+  "rules.js",
+  "rows.js",
   "admin.html",
   "admin.js",
   "app.js",
@@ -34,6 +44,8 @@ const files = [
   "pune-places.json",
 ];
 const vendor = [
+  "pdfjs-dist/build/pdf.mjs",
+  "pdfjs-dist/build/pdf.worker.mjs",
   "leaflet/dist/leaflet.js",
   "leaflet/dist/leaflet.css",
   "lucide/dist/umd/lucide.js",

@@ -15,6 +15,9 @@ module.exports = async (req, res) => {
     return send(400);
   const path = reports ? "curbs.json" : "inventory.json";
   try {
+    const actor = await require("../roles.cjs").actorFor(req);
+    if (req.method === "POST" && actor.role === "guest")
+      return send(403, JSON.stringify({ error: "Sign in with Google first." }));
     const meta =
       req.method === "POST" ? await head(path).catch(() => null) : null;
     const item = await get(path, { access: "private", useCache: false });
@@ -62,16 +65,17 @@ module.exports = async (req, res) => {
       db,
       await require("../services.cjs").approvedCloud(),
     );
-    if (req.method === "GET")
-      return send(
-        200,
-        JSON.stringify(require("../lifecycle.cjs").snapshot(db)),
-      );
-    const owner =
-      Boolean(process.env.STUDIO_KEY) &&
-      req.headers["x-studio"] === process.env.STUDIO_KEY.trim();
-    return await mutate(db, req.body, owner, send, store);
+    if (req.method === "GET") {
+      const life = require("../lifecycle.cjs");
+      const changed = life.refresh(db);
+      const result = life.snapshot(db, actor);
+      return changed
+        ? await store(db, result)
+        : send(200, JSON.stringify(result));
+    }
+    return await mutate(db, req.body, actor, send, store);
   } catch (e) {
+    if (e.status) return send(e.status);
     console.error(
       e.name,
       String(e.message)

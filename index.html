@@ -1,181 +1,119 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
-  /><title>ParkPune • Explore</title>
-  <script src="node_modules/lucide/dist/umd/lucide.js"></script>
-  <link rel="stylesheet" href="node_modules/leaflet/dist/leaflet.css" />
-  <script src="node_modules/leaflet/dist/leaflet.js"></script>
-
-  <link rel="stylesheet" href="studio.css" /><link
-    rel="stylesheet"
-    href="street.css"
-  />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&amp;family=Commissioner:wght@400;500;600;700&amp;family=Space+Mono:wght@400;700&amp;display=swap"
-    rel="stylesheet"
-  />
-  <link rel="stylesheet" href="community.css" /><link
-    rel="stylesheet"
-    href="booking.css"
-  /><link rel="stylesheet" href="hub.css" />
-  <link rel="stylesheet" href="city.css" />
-  <link rel="stylesheet" href="roadside.css" />
-  <body class="driver city">
-    <div id="cityTop">
-      <button class="cityLogo" onclick="enterCity()"><b>P</b>ParkPune</button
-      ><button id="citySearch" onclick="citySearch()">
-        <i data-lucide="search"></i>Search Pune</button
-      ><button
-        onclick="community('pmc')"
-        aria-label="PMC issue map"
-        title="PMC issues"
-      >
-        <i data-lucide="map-pinned"></i><span>Issues</span></button
-      ><button
-        onclick="community('inbox')"
-        aria-label="My reports"
-        title="My reports"
-      >
-        <i data-lucide="inbox"></i><span>My reports</span></button
-      ><button type="button" data-park-auth>Google sign-in</button
-      ><button onclick="toolsMenu()" title="Services">
-        <i data-lucide="layout-grid"></i>
-      </button>
-    </div>
-    <header>
-      <div class="row">
-        <b class="logo">P</b>
-        <div>
-          <strong>ParkPune</strong>
-          <div id="openCount">SHIVAJINAGAR · PUNE</div>
-        </div>
-      </div>
-      <div id="chips" aria-label="Parking filters">
-        <button data-choice="all" class="on">All sites</button
-        ><button data-choice="ev"><i data-lucide="zap"></i>EV charging</button
-        ><button data-choice="covered">Covered</button
-        ><button data-choice="walk">Walk-ins</button>
-      </div>
-      <nav>
-        <button title="Explore" onclick="resetView()">
-          <i data-lucide="map"></i>Explore</button
-        ><button title="My bookings" onclick="tickets()">
-          <i data-lucide="ticket"></i>My bookings</button
-        ><button title="Garage studio" onclick="staffLink('admin.html')">
-          <i data-lucide="panels-top-left"></i>Garage studio
-        </button>
-      </nav>
-      <button class="end" onclick="toolsMenu()" title="More services">
-        <i data-lucide="grid-2x2"></i>More
-      </button>
-      <button id="theme" title="Toggle color theme"></button>
-    </header>
-    <div id="services">
-      <button onclick="enterCity()">Pune map</button>
-      <button onclick="searchPune()" class="seek">
-        <i data-lucide="search"></i>Find a destination
-      </button>
-      <button onclick="community('nearby')">
-        <i data-lucide="messages-square"></i>Community
-        <span data-community-alerts hidden></span>
-      </button>
-      <button onclick="community('issue', { i: activeSite })">
-        <i data-lucide="flag"></i>Report issue
-      </button>
-      <button onclick="myCar()">
-        <i data-lucide="car"></i>My car <span id="carTime"></span>
-      </button>
-      <button onclick="passes()">
-        <i data-lucide="calendar-range"></i>Passes
-      </button>
-      <button onclick="showWallet()"><i data-lucide="wallet"></i>Wallet</button>
-      <button onclick="toolsMenu()">
-        <i data-lucide="layout-grid"></i>More
-      </button>
-    </div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ParkPune · Find parking in Pune</title>
+    <link rel="stylesheet" href="node_modules/leaflet/dist/leaflet.css" />
+    <link rel="stylesheet" href="role.css" />
+  </head>
+  <body class="portal" data-role="landing">
     <main>
-      <aside>
-        <div id="scene">
-          <div id="map"></div>
-          <div id="cityDrive">
-            <button id="follow" onclick="toggleDrive()">
-              <i data-lucide="navigation"></i>Drive mode</button
-            ><button id="mapLayer" onclick="toggleRoadside()">
-              Parking lots</button
-            ><button onclick="enterCity()" title="Recenter Pune">
-              <i data-lucide="scan"></i>
-            </button>
-          </div>
-          <div class="switch">
-            <button id="home"><i data-lucide="scan"></i>Overview</button
-            ><button id="fc">FC Road</button><button id="jm">JM Road</button>
-          </div>
-          <button id="locate" title="Use my location" onclick="locateUser()">
-            <i data-lucide="locate-fixed"></i>
+      <header>
+        <strong class="brand"><b>P</b>ParkPune</strong
+        ><a href="#owners">For parking owners ↘</a>
+      </header>
+      <section class="hero">
+        <div>
+          <small>PUNE &nbsp; / &nbsp; PARKING GUIDE</small>
+          <h1>Know before<br />you park<span>.</span></h1>
+          <p>
+            Check the street with locals or book a numbered bay before you leave
+            home.
+          </p>
+          <button class="primary" data-park-auth disabled>
+            Continue with Google
           </button>
-          <div id="legend" class="row"></div>
+          <a class="browse" href="driver.html">Just look at the map →</a>
+          <div id="loginStatus" role="status"></div>
         </div>
-        <div id="mobileLot"></div>
-        <button id="upcoming" hidden onclick="tickets()"></button>
-        <div class="row modes">
-          <button id="live"><i data-lucide="radio"></i>Live now</button
-          ><button id="book">
-            <i data-lucide="calendar-days"></i>Book ahead
-          </button>
-        </div>
-        <div id="planning" hidden>
-          <label for="day">Parking date</label>
-          <div class="row">
-            <button id="prev" aria-label="Previous day">‹</button
-            ><input type="date" id="day" aria-label="Parking date" /><button
-              id="nextDay"
-              aria-label="Next day"
-            >
-              ›
-            </button>
+        <div class="preview">
+          <div id="preview"></div>
+          <div class="proof">
+            <b id="today">Pune street pilot</b><br />Deccan · FC Road · JM Road
           </div>
-          <div class="row">
-            <div style="flex: 1.4">
-              <label for="hour">Arrival · IST</label
-              ><select id="hour" aria-label="Arrival"></select>
-            </div>
-            <div style="flex: 1">
-              <label for="duration">Stay</label
-              ><select id="duration" aria-label="Duration"></select>
-            </div>
-          </div>
-          <div id="summary"></div>
         </div>
-        <div id="lots"></div>
-        <div id="lotFilters">
-          <label for="bayKind">Bay type</label
-          ><select id="bayKind">
-            <option value="">All bays</option>
-          </select>
-        </div>
-      </aside>
-      <section id="cityPanel"></section>
-      <section id="desk" aria-label="Selected parking floor">
-        <p>Loading parking layout…</p>
       </section>
+      <section class="steps">
+        <article>
+          <i data-lucide="map"></i>
+          <h2>Check the street</h2>
+          Ask nearby drivers about space and check which side allows parking
+          today.
+        </article>
+        <article>
+          <i data-lucide="qr-code"></i>
+          <h2>Book a bay</h2>
+          Choose a floor, bay and time. Use demo checkout and show your QR at
+          entry.
+        </article>
+        <article>
+          <i data-lucide="flag"></i>
+          <h2>Report a problem</h2>
+          Send a photo to the lot owner or add a street issue to the PMC report
+          queue.
+        </article>
+      </section>
+      <section id="owners">
+        <div>
+          <h2>Manage a car park?</h2>
+          List your parking and upload a floor plan. Ask the ParkPune team for
+          owner access.
+        </div>
+        <a
+          href="https://github.com/ineedhelpseriously/ParkPune/issues/new"
+          target="_blank"
+          rel="noopener"
+          >Request access ↗</a
+        ><button data-park-auth disabled>Continue with Google</button>
+      </section>
+      <footer>
+        Staff emails are used for access. Reports use account IDs. Street photos
+        may be visible for 24 hours. Avoid faces and plates. Payments are
+        simulated. &nbsp; ©
+        <a href="https://www.openstreetmap.org/copyright"
+          >OpenStreetMap contributors · ODbL</a
+        >
+      </footer>
     </main>
-    <dialog id="modal"></dialog>
-    <script src="roads.js"></script>
-    <script src="app.js?v=3"></script>
-    <script src="model.js"></script>
-    <script src="street.js"></script>
-    <script src="/qr.js"></script>
-    <script src="driver.js"></script>
-    <script src="hub.js"></script>
-    <script src="booking.js"></script>
     <script src="auth.js"></script>
-    <script src="mapped-parking.js"></script>
-    <script src="parking-rules.js"></script>
-    <script src="curb-point.js"></script>
-    <script src="roadside.js"></script>
-    <script src="city.js"></script>
-    <script src="community.js"></script>
+    <script src="role.js"></script>
+    <script src="node_modules/lucide/dist/umd/lucide.js"></script>
+    <script src="node_modules/leaflet/dist/leaflet.js"></script>
+    <script>
+      lucide.createIcons();
+      const previewMap = L.map("preview", {
+        zoomControl: false,
+        dragging: false,
+        scrollWheelZoom: false,
+        doubleClickZoom: false,
+        touchZoom: false,
+        keyboard: false,
+        boxZoom: false,
+      }).setView([18.5218, 73.842], 15);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "© OpenStreetMap contributors",
+      }).addTo(previewMap);
+      for (const point of [
+        [18.522094, 73.841219],
+        [18.518018, 73.844541],
+      ])
+        L.marker(point, {
+          icon: L.divIcon({
+            className: "parkingPin",
+            html: "P",
+            iconSize: [40, 40],
+          }),
+          interactive: false,
+        }).addTo(previewMap);
+      fetch("/segments")
+        .then((r) => r.json())
+        .then((data) => {
+          if (Number.isInteger(data.today))
+            document.getElementById("today").textContent =
+              data.today + " local checks today";
+        })
+        .catch(() => {});
+    </script>
   </body>
 </html>

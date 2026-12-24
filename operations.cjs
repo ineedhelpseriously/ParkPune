@@ -73,7 +73,7 @@ function get(rows, key) {
   check(obj, "Record missing. Refresh the page.");
   return obj;
 }
-function run(db, body, owner = false) {
+function run(db, body, owner = false, applicant) {
   const { op, device, i } = body;
   if (body.scope === "mine") owner = false;
   const validDevice =
@@ -95,7 +95,10 @@ function run(db, body, owner = false) {
         active: p.active && p.end > now,
       })),
       disputes: mine(db.disputes),
-      lots: owner ? [...active, ...db.lots.filter((x) => !x.active)] : active,
+      lots: (owner
+        ? [...active, ...db.lots.filter((x) => !x.active)]
+        : active
+      ).map(({ applicant, ...site }) => site),
       offers: db.offers.filter((x) => x.active || owner),
       ...(owner
         ? { staff: db.staff, payouts: db.payouts, sessions: db.sessions }
@@ -173,6 +176,12 @@ function run(db, body, owner = false) {
     case "lot": {
       const name = str(body.name, 55);
       check(
+        body.reservedFloors == null ||
+          (Array.isArray(body.reservedFloors) &&
+            body.reservedFloors.length <= 2),
+        "Choose at most two booking floors.",
+      );
+      check(
         body.close === "00:00" || body.open < body.close,
         "Closing must be after opening or midnight.",
       );
@@ -193,7 +202,16 @@ function run(db, body, owner = false) {
         name,
         lat: num(body.lat, 18.4, 18.7),
         lng: num(body.lng, 73.7, 74),
-        road: choice(body.road, ["fc", "jm"]),
+        road: choice(body.road, ["fc", "jm", "pune"]),
+        ...(applicant ? { applicant } : {}),
+        reservedFloors: Array.from(
+          { length: int(body.floors, 1, 8) },
+          (_, i) => i,
+        ).filter(
+          (i) =>
+            Array.isArray(body.reservedFloors) &&
+            body.reservedFloors.includes(i),
+        ),
         floors: int(body.floors, 1, 8),
         bays: int(body.bays, 1, 200),
         price: int(body.price, 1, 10000),

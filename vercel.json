@@ -1,11 +1,12 @@
 {
   "framework": null,
-  "buildCommand": "node build.cjs",
+  "git": { "deploymentEnabled": true },
+  "buildCommand": "node --test *.test.cjs && node build.cjs",
   "outputDirectory": "dist",
-  "regions": [
-    "bom1"
-  ],
+  "regions": ["bom1"],
   "rewrites": [
+    { "source": "/me", "destination": "/api/services?kind=me" },
+    { "source": "/segments", "destination": "/api/services?kind=segments" },
     {
       "source": "/reports",
       "destination": "/api/state?kind=reports"

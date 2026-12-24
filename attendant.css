@@ -1,0 +1,96 @@
+.gate {
+  --bg: #f3f6fa;
+  --panel: white;
+  --text: #14223a;
+  --rule: #dce4ed;
+  --muted: #516380;
+  --accent: #204bba;
+}
+[data-theme="dark"] .gate {
+  --bg: #101527;
+  --text: #edf1ff;
+  --panel: #1a2337;
+  --rule: #35425a;
+  --muted: #afbdd4;
+  --accent: #98beff;
+}
+.gate :is(button, input) {
+  min-height: 44px;
+}
+.gate input[type="checkbox"] {
+  width: 24px;
+  vertical-align: middle;
+}
+.gate #scan {
+  padding: 24px;
+  width: 100%;
+  font-size: 22px;
+}
+.gate section {
+  margin-bottom: 16px;
+}
+.gate dialog {
+  border: 0;
+  background: var(--panel);
+  color: var(--text);
+  padding: 24px;
+  width: min(600px, 95vw);
+  border-radius: 22px;
+}
+.gate dialog::backdrop {
+  background: #101827ba;
+}
+.gate dialog button {
+  margin: 4px;
+}
+.gate dialog:is(.ok, .bad) {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: white;
+}
+.gate dialog.ok {
+  background: #106144;
+}
+.gate dialog.bad {
+  background: #9d2b36;
+}
+.gate dialog:is(.ok, .bad) button {
+  color: #182332;
+}
+.gate dialog:not([open]) {
+  display: none !important;
+}
+.gate dialog h2 {
+  font-size: 26px;
+}
+.gate #alert {
+  color: inherit;
+  font-weight: 600;
+}
+.gate .mapFrame {
+  overflow: auto;
+  max-height: 30vh;
+  margin-top: 16px;
+}
+.gate #result {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  padding: 6px;
+}
+.gate .queueRow b {
+  display: block;
+}
+.gate .deskFloor button {
+  margin-right: 6px;
+}
+.gate .queueRow small {
+  font-weight: 600;
+  text-transform: uppercase;
+}

@@ -86,11 +86,18 @@ const freeBay = (b, bookings, a, end) =>
   !["Occupied", "Closed"].includes(b.mode) &&
   !bookings.some((t) => t.id === b.id && t.a < end && t.end > a);
 function frame() {
-  return { w: 680, h: 420, bays: [], lane: { pos: 180, reverse: false } };
+  return {
+    mode: "walkin",
+    w: 680,
+    h: 420,
+    bays: [],
+    lane: { pos: 180, reverse: false },
+  };
 }
 function seed(i) {
   const floors = Array.from({ length: i === 2 ? 1 : 2 }, (_, n) => {
     const f = frame();
+    if (n === 0) f.mode = "reserved";
     for (let j = 0; j < 20; j++)
       f.bays.push({
         id: i + "-" + n + "-" + j,
@@ -99,7 +106,7 @@ function seed(i) {
         turn: false,
         num: j + 1,
         kind: ["EV", "EV", "Green", "Accessible", "Bike"][j] || "Car",
-        mode: j % 5 === 4 ? "Occupied" : j === 8 ? "Walk-in" : "Reservable",
+        mode: j % 5 === 4 ? "Occupied" : "Reservable",
       });
     return f;
   });
@@ -126,11 +133,11 @@ function drawUnits(el, f, isTaken, selected) {
       .map((b, i) => {
         const [w, h] = size(b),
           busy = isTaken(b);
-        return `<button class="unit ${b.kind} ${parking(b) ? "" : "object"} ${busy ? "taken" : ""} ${selected === b.id ? "selected" : ""}" data-index="${i}" style="left:${b.x}px;top:${b.y}px;width:${w}px;height:${h}px" title="${b.kind} · ${b.mode}"><b>${parking(b) ? b.num : b.kind}</b><small>${parking(b) ? (b.kind === "Accessible" ? "Access" : b.kind) : ""}</small></button>`;
+        return `<button class="unit ${b.kind} ${parking(b) ? "" : "object"} ${busy ? "taken" : ""} ${selected === b.id ? "selected" : ""}" data-index="${i}" style="left:${b.x}px;top:${b.y}px;width:${w}px;height:${h}px" title="${b.kind} · ${b.mode}"><b>${parking(b) ? (f.prefix || "") + b.num : b.kind}</b><small>${parking(b) ? (b.charger ? b.charger.kw + " kW" : b.kind === "Accessible" ? "Access" : b.kind) : ""}</small></button>`;
       })
       .join("");
 }
-if (typeof document !== "undefined") {
+if (typeof document !== "undefined" && document.getElementById("theme")) {
   const themeButton = document.getElementById("theme");
   function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;

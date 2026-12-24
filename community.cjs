@@ -38,7 +38,7 @@ const fail = (test, message) => {
 };
 const minute = 60000;
 const hash = (s) => createHash("sha256").update(s).digest("hex");
-function near(section, fix, now) {
+function near({ lat, lng }, fix, now) {
   if (
     !fix ||
     ![fix.lat, fix.lng, fix.time, fix.accuracy].every(Number.isFinite) ||
@@ -47,7 +47,7 @@ function near(section, fix, now) {
     Math.abs(now - fix.time) > minute
   )
     return false;
-  const [lat, lng] = segments[section.slice(0, 2)][+section[5]];
+
   return Math.hypot(fix.lat - lat, (fix.lng - lng) * 0.948) * 111200 <= 200;
 }
 function proof(image) {
@@ -68,8 +68,23 @@ function note(s) {
   fail(typeof s === "string" && s.length <= 220, "Use up to 220 characters.");
   return s.trim();
 }
-const isSegment = (s) =>
-  typeof s === "string" && /^(fc|jm)-[LR]-[0-7]$/.test(s);
+const lookup = (id) => require("./rules.js").lookup(id);
+function checkSide(id, now) {
+  fail(!!lookup(id), "Choose a mapped stretch of road.");
+  fail(
+    require("./rules.js").allowedSide(id, now).allowed !== false,
+    "No parking on this side today. Check the posted signs.",
+  );
+}
+const expiry = (x) => x.at + (10 + (x.etaMin || 0)) * minute;
+const point = (x) => x.spot || (x.section && lookup(x.section));
+const mine = (x, me) =>
+  x.author === me || x.others?.some((r) => r.author === me) === true;
+const day = 86400000;
+const threshold = Math.min(
+  10,
+  Math.max(2, parseInt(process.env.FIX_CONFIRMATIONS, 10) || 2),
+);
 const isSite = (i) => Number.isInteger(i) && i >= 0 && i < 1000;
 const badge = (m) =>
   m.good >= 10
@@ -79,6 +94,8 @@ const badge = (m) =>
       : m.good
         ? "Spot finder"
         : "New scout";
+// Monday at 00:00 IST, anchored to the Thursday Unix epoch.
+const week = (t) => Math.floor((t + 19800000 + 3 * day) / (7 * day));
 function profile(m) {
   return {
     points: m.points,
@@ -122,23 +139,10 @@ function aggregate(issues, now) {
     if (x.stage === 3 || (!x.section && !x.spot)) continue;
     const key = JSON.stringify([x.spot?.id || x.section, x.category]);
     if (!groups.has(key)) {
-      let spot = x.spot;
-      if (!spot) {
-        const id = x.section,
-          [lat, lng] = segments[id.slice(0, 2)][+id[5]];
-        spot = {
-          name:
-            id.slice(0, 2).toUpperCase() +
-            " Road · " +
-            (id[3] === "L" ? "Left" : "Right") +
-            " · " +
-            (+id[5] + 1),
-          lat,
-          lng,
-        };
-      }
+      const spot = point(x);
+      if (!spot) continue;
       groups.set(key, {
-        city: spot.id ?? null,
+        city: x.spot?.id ?? null,
         section: x.section ?? null,
         name: spot.name,
         lat: spot.lat,
@@ -149,15 +153,17 @@ function aggregate(issues, now) {
         authors: new Map(),
       });
     }
-    const group = groups.get(key),
-      days = (now - x.at) / 86400000;
-    const weight =
-      (days <= 1 ? 1 : days <= 7 ? 0.6 : 0.25) * (x.account ? 1 : 0.5);
-    group.latest = Math.max(group.latest, x.at);
-    group.authors.set(
-      x.author,
-      Math.max(group.authors.get(x.author) || 0, weight),
-    );
+    const group = groups.get(key);
+    for (const r of [x, ...(x.others || [])]) {
+      const days = (now - r.at) / day;
+      const weight =
+        (days <= 1 ? 1 : days <= 7 ? 0.6 : 0.25) * (r.account ? 1 : 0.5);
+      group.latest = Math.max(group.latest, r.at);
+      group.authors.set(
+        r.author,
+        Math.max(group.authors.get(r.author) || 0, weight),
+      );
+    }
   }
   return [...groups.values()]
     .map(({ authors, ...g }) => {
@@ -177,14 +183,18 @@ function aggregate(issues, now) {
     })
     .sort((a, b) => b.score - a.score || b.latest - a.latest);
 }
-function run(db, b, owner = false, uid = null) {
-  fail(
-    b && typeof b.user === "string" && /^[a-f0-9-]{36}$/i.test(b.user),
-    "Open the site in a browser with local storage enabled.",
-  );
-  // uid is supplied by the authentication layer, never by the request body.
+function run(db, b, actor = {}, lotCount = 3) {
+  const { uid, role, lotId } = actor;
+  const owner = role === "admin";
+  const manages = (x) =>
+    owner || (role === "owner" && Number.isInteger(lotId) && lotId === x.i);
+  const denied = (msg) => {
+    throw Object.assign(Error(msg), { status: 403, statusCode: 403 });
+  };
+  if (!owner && !uid && !["list"].includes(b.op))
+    denied("Sign in to participate.");
   const account = typeof uid === "string" && !!uid;
-  const me = hash(account ? "firebase:" + uid : b.user),
+  const me = hash(account ? "firebase:" + uid : owner ? "admin" : "guest"),
     now = Date.now();
   const member = db.members[me] || {
     good: 0,
@@ -192,42 +202,83 @@ function run(db, b, owner = false, uid = null) {
     points: 0,
     suspended: false,
   };
-  const canSee = (x) => owner || x.author === me || x.reply?.author === me;
-  const all = [...db.asks, ...db.issues];
-  const target = all.find((x) => x.id === b.id);
+  const canSee = (x) => manages(x) || mine(x, me) || x.reply?.author === me;
+  const target = [...db.asks, ...db.issues].find((x) => x.id === b.id);
+  const activePhoto = (x, key = "image") =>
+    !!x[key] && now - (x[key + "At"] || x.reply?.at || x.at) < day;
+  const shared = (x, key = "image") =>
+    account &&
+    (key === "after" || x.sharedPhoto === true) &&
+    ((x.reply?.verified &&
+      ["none", "cleared"].includes(x.reply.flag) &&
+      !db.members[x.reply.author]?.suspended &&
+      now - x.reply.at < 5 * minute) ||
+      (!!point(x) && db.issues.includes(x)));
+  const closed = (x) =>
+    x.stage === 3 &&
+    (x.closedBy || (isSite(x.i) && now - x.updated >= 7 * day && "owner"));
+  const log = (x, stage, remark) => {
+    x.stage = stage;
+    x.updated = Math.max(now, x.updated + 1);
+    x.log.unshift({ at: now, stage, remark });
+    x.log.length = Math.min(10, x.log.length);
+  };
   if (b.op === "proof") {
+    const key = b.after ? "after" : "image";
     fail(
       target &&
-        canSee(target) &&
-        target.image &&
-        now - target.at <= 24 * 60 * minute,
+        (canSee(target) || shared(target, key)) &&
+        activePhoto(target, key),
       "No photo is available for this profile.",
     );
-    return { image: target.image };
+    return { image: target[key] };
   }
   if (b.op !== "list") {
-    if (["ask", "answer", "issue"].includes(b.op))
+    if (["ask", "answer", "issue", "confirmFixed", "signal"].includes(b.op))
       fail(!member.suspended, "Posting is suspended for this profile.");
     switch (b.op) {
-      case "ask": {
-        fail(isSegment(b.section), "Select a street segment.");
-        fail(
-          !db.asks.some(
+      case "signal": {
+        checkSide(b.section, now);
+        fail([0, 1, 2].includes(b.state), "Choose a valid status.");
+        db.signals = (db.signals || [])
+          .filter(
             (x) =>
-              x.section === b.section && !x.reply && x.at > now - 10 * minute,
-          ),
-          "There is already an open request for this curb.",
+              now - x.at < day && !(x.section === b.section && x.author === me),
+          )
+          .slice(0, 499);
+        db.signals.unshift({
+          at: now,
+          author: me,
+          section: b.section,
+          state: b.state,
+        });
+        break;
+      }
+      case "ask": {
+        checkSide(b.section, now);
+        const etaMin = b.etaMin ?? 30;
+        fail([15, 30, 60].includes(etaMin), "Choose an arrival time.");
+        fail(
+          db.asks.filter((x) => x.author === me && now - x.at < 60 * minute)
+            .length < 8,
+          "Limit of eight requests per hour.",
         );
         fail(
-          db.asks.filter(
-            (x) => x.author === me && !x.reply && x.at > now - 10 * minute,
-          ).length < 4,
+          !db.asks.some(
+            (x) => x.section === b.section && !x.reply && expiry(x) > now,
+          ),
+          "There is already an open request for this stretch of road.",
+        );
+        fail(
+          db.asks.filter((x) => x.author === me && !x.reply && expiry(x) > now)
+            .length < 4,
           "You have four open requests. Wait for replies before asking again.",
         );
         db.asks.unshift({
           id: randomUUID(),
           at: now,
           section: b.section,
+          etaMin,
           author: me,
         });
         break;
@@ -237,19 +288,31 @@ function run(db, b, owner = false, uid = null) {
           target &&
             db.asks.includes(target) &&
             !target.reply &&
-            now - target.at < 10 * minute,
+            expiry(target) > now,
           "This request has expired or already has an answer.",
         );
         fail(target.author !== me, "Another driver must answer your request.");
         fail([0, 1, 2].includes(b.state), "Select an availability level.");
+        checkSide(target.section, now);
+        const crowd = b.crowd ?? "Normal";
+        fail(
+          ["Quiet", "Normal", "Busy"].includes(crowd),
+          "Choose the traffic level.",
+        );
+        fail(
+          !db.asks.some(
+            (x) =>
+              x.section === target.section &&
+              x.reply?.author === me &&
+              now - x.reply.at < 10 * minute,
+          ),
+          "Only one answer per stretch every 10 minutes.",
+        );
         const checked =
-          near(target.section, b.fix, now) &&
+          near(lookup(target.section), b.fix, now) &&
           Number.isFinite(b.captured) &&
           Math.abs(now - b.captured) <= 3 * minute;
-        fail(
-          checked || b.demo === true,
-          "Use a fresh photo and accurate GPS within 200 m, or explicitly select the unverified demo.",
-        );
+        fail(checked, "Use a fresh photo and accurate GPS within 200 m.");
         const image = proof(b.image),
           fingerprint = hash(image);
         fail(
@@ -260,14 +323,21 @@ function run(db, b, owner = false, uid = null) {
           at: now,
           author: me,
           state: b.state,
+          crowd,
           verified: checked,
           fingerprint,
           flag: "none",
         };
         target.image = image;
+        target.sharedPhoto = true;
         if (checked) {
           member.good++;
           member.points += 10;
+          if (lookup(target.section)?.pilot) {
+            member.pilotPoints =
+              (member.week === week(now) ? member.pilotPoints : 0) + 10;
+            member.week = week(now);
+          }
         }
         db.members[me] = member;
         break;
@@ -294,6 +364,8 @@ function run(db, b, owner = false, uid = null) {
           if (r.verified) {
             p.good = Math.max(0, p.good - 1);
             p.points = Math.max(0, p.points - 10);
+            if (lookup(target.section)?.pilot && p.week === week(r.at))
+              p.pilotPoints = Math.max(0, p.pilotPoints - 10);
           }
           p.bad++;
           if (p.bad >= 3) p.suspended = true;
@@ -310,26 +382,65 @@ function run(db, b, owner = false, uid = null) {
       }
       case "issue": {
         fail(
-          [isSegment(b.section), isSite(b.i), b.city != null].filter(Boolean)
+          [b.section != null, b.i != null, b.city != null].filter(Boolean)
             .length === 1,
-          "Select one garage, parking location or road segment.",
+          "Select one garage, parking location or stretch of road.",
         );
+        if (b.section != null)
+          fail(
+            typeof b.section === "string" && lookup(b.section)?.pilot,
+            "Choose a road or mapped location.",
+          );
+        if (b.i != null)
+          fail(isSite(b.i) && b.i < lotCount, "Choose an approved garage.");
         fail(categories.includes(b.category), "Pick a category.");
-        const isEV = b.category === "Broken charger";
-        fail(!isEV || isSite(b.i), "Select a garage for the charger.");
-        const pub = !isSite(b.i);
-        const route = isEV
-          ? "Charger operator"
-          : pub
-            ? ["Wrong parking", "Safety"].includes(b.category)
-              ? "Traffic Police"
-              : "PMC"
-            : "Garage owner";
+        const pub = b.i == null;
+        const route = pub
+          ? ["Wrong parking", "Safety"].includes(b.category)
+            ? "Traffic Police"
+            : "PMC"
+          : "Garage owner";
+        const image = b.image ? proof(b.image) : undefined;
         fail(
-          db.issues.filter((x) => x.author === me && x.at > now - 10 * minute)
-            .length < 8,
+          image || !categories.slice(0, 3).includes(b.category),
+          "A photo is required for this category.",
+        );
+        const text = note(b.note || "");
+        fail(text, "Describe the problem.");
+        const spot = citySpot(b.city);
+        fail(
+          db.issues.filter((x) =>
+            [x, ...(x.others || [])].some(
+              (r) => r.author === me && now - r.at < 10 * minute,
+            ),
+          ).length < 8,
           "Wait before submitting more reports.",
         );
+        const existing =
+          pub &&
+          db.issues.find(
+            (x) =>
+              x.stage !== 3 &&
+              x.category === b.category &&
+              (spot ? x.spot?.id === spot.id : x.section === b.section),
+          );
+        if (existing) {
+          if (!mine(existing, me)) {
+            const others = (existing.others ??= []);
+            fail(
+              others.length < 100,
+              "This case has enough reports. Check its status later.",
+            );
+            others.push({ author: me, account, at: now, note: text });
+            existing.updated = now;
+            if (image) {
+              existing.image = image;
+              existing.sharedPhoto = true;
+              existing.imageAt = now;
+            }
+          }
+          break;
+        }
         db.issues.unshift({
           author: me,
           id: randomUUID(),
@@ -337,23 +448,32 @@ function run(db, b, owner = false, uid = null) {
           updated: now,
           category: b.category,
           route,
-          note: note(b.note || ""),
+          note: text,
           i: pub ? null : b.i,
-          section: isSegment(b.section) ? b.section : null,
-          spot: citySpot(b.city),
+          lotId: pub ? null : b.i,
+          section: b.section ?? null,
+          spot,
           account,
-          charger: isEV ? note(b.charger || "") : "",
+          floor: pub ? "" : note(b.floor || "").slice(0, 25),
+          bay: pub ? "" : note(b.bay || "").slice(0, 25),
+          charger: b.category === "Broken charger" ? note(b.charger || "") : "",
           stage: 0,
-          image: b.image ? proof(b.image) : undefined,
+          image,
+          sharedPhoto: pub,
           log: [],
+          mail: pub
+            ? {
+                status: require("./mailer.cjs").configured()
+                  ? "Queued"
+                  : "Email off",
+              }
+            : undefined,
         });
         break;
       }
       case "update": {
-        fail(
-          owner && target && db.issues.includes(target),
-          "Open the private staff dashboard to update cases.",
-        );
+        if (!target || !db.issues.includes(target) || !manages(target))
+          denied("You cannot update this case.");
         fail(
           Number.isInteger(b.stage) && b.stage >= 0 && b.stage < stages.length,
           "Select a valid status.",
@@ -363,14 +483,73 @@ function run(db, b, owner = false, uid = null) {
           "The case changed. Refresh before editing.",
         );
         const remark = note(b.remark || "");
+        fail(remark, "Add a remark for the driver.");
+        fail(!closed(target), "Case closed.");
+        if (!owner)
+          fail(
+            b.stage === target.stage || b.stage === target.stage + 1,
+            "Choose the next status.",
+          );
+        if (b.image) {
+          target.after = proof(b.image);
+          target.afterAt = now;
+        }
+        log(target, b.stage, remark);
+        break;
+      }
+      case "confirmFixed": {
         fail(
-          remark || b.stage !== target.stage,
-          "Add a remark or choose a different status.",
+          account && target && db.issues.includes(target),
+          "Sign in to confirm a case.",
         );
-        target.stage = b.stage;
-        target.updated = now;
-        target.log.unshift({ at: now, stage: b.stage, remark });
-        target.log.length = Math.min(10, target.log.length);
+        fail(typeof b.fixed === "boolean", "Choose fixed or still broken.");
+        if (isSite(target.i)) {
+          fail(
+            target.author === me && target.stage === 3 && !closed(target),
+            "Only the reporter can respond within seven days.",
+          );
+          if (b.fixed) target.closedBy = "reporter";
+          log(
+            target,
+            b.fixed ? 3 : 0,
+            b.fixed
+              ? "Reporter confirmed the repair"
+              : "Reporter reopened this issue",
+          );
+        } else {
+          fail(!mine(target, me), "Another person must confirm this report.");
+          fail(
+            near(point(target), b.fix, now),
+            "Use fresh GPS within 200 m of the reported place.",
+          );
+          const votes = (target.votes ??= []);
+          fail(
+            votes.length < 100 && !votes.some((v) => v.author === me),
+            "Only one vote per person per case.",
+          );
+          if (b.image) {
+            fail(
+              Number.isFinite(b.captured) &&
+                Math.abs(now - b.captured) < 3 * minute,
+              "Use a photo from the last three minutes.",
+            );
+            target.after = proof(b.image);
+            target.afterAt = now;
+          }
+          votes.push({ author: me, fixed: b.fixed, at: now });
+          if (!b.fixed) {
+            delete target.closedBy;
+            for (const v of votes) v.counted = false;
+            log(target, 0, "Community member reported this is still broken.");
+          } else if (
+            votes.filter((v) => v.fixed && v.counted !== false).length >=
+            threshold
+          ) {
+            target.closedBy = "community";
+            log(target, 3, "Community confirmed the repair.");
+          } else
+            log(target, target.stage, "Community member confirmed the repair.");
+        }
         break;
       }
       default:
@@ -390,17 +569,23 @@ function run(db, b, owner = false, uid = null) {
         .slice(0, 1000);
     let budget = 1050000;
     for (const x of [...db.asks, ...db.issues].sort(
-      (x, y) => (y.reply?.at || y.at) - (x.reply?.at || x.at),
+      (x, y) =>
+        (y.reply?.at || y.updated || y.at) - (x.reply?.at || x.updated || x.at),
     )) {
-      if (!x.image) continue;
-      if (now - x.at > 24 * 60 * minute || x.image.length > budget)
-        delete x.image;
-      else budget -= x.image.length;
+      for (const key of ["after", "image"]) {
+        if (!activePhoto(x, key) || x[key].length > budget) delete x[key];
+        else budget -= x[key].length;
+      }
     }
   }
   const reports = {};
   const asks = db.asks
-    .filter((x) => x.at > now - 10 * minute || canSee(x))
+    .filter(
+      (x) =>
+        expiry(x) > now ||
+        canSee(x) ||
+        (x.reply && now - x.reply.at < 5 * minute),
+    )
     .map((x) => {
       const r = x.reply,
         p = r && profile(db.members[r.author]);
@@ -419,24 +604,75 @@ function run(db, b, owner = false, uid = null) {
         at: x.at,
         section: x.section,
         mine: x.author === me,
-        proof: !!x.image && canSee(x) && now - x.at < 24 * 60 * minute,
+        etaMin: x.etaMin,
+        expires: expiry(x),
+        proof: activePhoto(x) && (canSee(x) || shared(x)),
         reply: r && {
           at: r.at,
           mine: r.author === me,
           state: r.state,
+          crowd: r.crowd,
           verified: r.verified,
           flag: r.flag,
           score: p.score,
           suspended: owner && p.suspended,
+          active:
+            r.verified &&
+            !p.suspended &&
+            ["none", "cleared"].includes(r.flag) &&
+            now - r.at < 5 * minute * Math.min(1, p.score / 80),
         },
       };
     });
-  const issues = db.issues.filter(canSee).map(({ author, image, ...rest }) => ({
-    ...rest,
-    mine: author === me,
-    proof: !!image && now - rest.at < 24 * 60 * minute,
+  const summary = (x) => ({
+    id: x.id,
+    at: x.at,
+    updated: x.updated,
+    category: x.category,
+    spot: x.spot,
+    section: x.section,
+    route: x.route,
+    stage: x.stage,
+    reporters: 1 + (x.others?.length || 0),
+    confirmations:
+      x.votes?.filter((v) => v.fixed && v.counted !== false).length || 0,
+    threshold,
+    closedBy: closed(x) || null,
+    proof: activePhoto(x) && (canSee(x) || shared(x)),
+    after: activePhoto(x, "after"),
+    delivery: x.mail?.status,
+    sentAt: x.mail?.at,
+  });
+  const issues = db.issues.filter(canSee).map((x) => ({
+    ...summary(x),
+    mine: mine(x, me),
+    i: x.i,
+    lotId: x.i,
+    charger: x.charger,
+    floor: x.floor,
+    bay: x.bay,
+    note: manages(x)
+      ? x.note
+      : x.others?.find((r) => r.author === me)?.note || x.note,
+    details: owner ? x.others?.map((r) => r.note) : undefined,
+    log: x.log,
+    canUpdate: manages(x) && !closed(x),
   }));
+  const cases = account
+    ? db.issues
+        .filter(
+          (x) =>
+            point(x) &&
+            !mine(x, me) &&
+            !x.votes?.some((v) => v.author === me) &&
+            (x.stage !== 3 || now - x.updated < 7 * day),
+        )
+        .slice(0, 100)
+        .map(summary)
+    : [];
   return {
+    cases,
+    mailEnabled: require("./mailer.cjs").configured(),
     owner: !!owner,
     account,
     hotspots: aggregate(db.issues, now),
@@ -447,6 +683,25 @@ function run(db, b, owner = false, uid = null) {
     asks,
     issues,
     profile: profile(member),
+    leaderboard: account
+      ? Object.entries(db.members)
+          .filter(
+            ([, m]) =>
+              !m.suspended && m.week === week(now) && m.pilotPoints > 0,
+          )
+          .sort((a, b) => b[1].pilotPoints - a[1].pilotPoints)
+          .slice(0, 5)
+          .map(([id, m]) => ({
+            alias:
+              id === me
+                ? "You"
+                : "Scout " +
+                  hash(id + "-" + week(now))
+                    .slice(0, 5)
+                    .toUpperCase(),
+            points: m.pilotPoints,
+          }))
+      : [],
     reports,
   };
 }

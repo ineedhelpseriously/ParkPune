@@ -12,10 +12,12 @@
       button.textContent = uid
         ? "Sign out"
         : auth
-          ? "Sign in with Google"
-          : "Guest mode";
+          ? "Continue with Google"
+          : settled
+            ? "Sign-in unavailable"
+            : "Connecting…";
       button.title = uid
-        ? "Signed in with Google. Sign out to return to guest history."
+        ? "Signed in with Google. Sign out to browse as a guest."
         : notice;
       button.disabled = !settled || busy;
     });
@@ -24,10 +26,7 @@
   async function init() {
     try {
       // Never pass a private studio fragment to Firebase as a popup return URL.
-      if (location.hash) {
-        notice = "Open the public driver map without a private access link to sign in.";
-        return;
-      }
+      if (location.hash && document.body.dataset.role !== "landing") return;
       const res = await fetch("/api/auth", {
         signal: AbortSignal.timeout(6000),
       });
@@ -35,7 +34,7 @@
       const { config } = await res.json();
       if (!config) {
         notice =
-          "Google sign-in is awaiting Firebase setup. Guest reports are tracked on this browser.";
+          "Google sign-in is awaiting Firebase setup. You can still browse the map.";
         return;
       }
       const [{ initializeApp }, lib] = await Promise.all([
@@ -47,8 +46,7 @@
       auth = instance;
       sdk = lib;
       uid = auth.currentUser?.uid ?? null;
-      notice =
-        "Sign in to track new reports across devices. Guest history stays separate.";
+      notice = "Sign in to track new reports across devices.";
       lib.onAuthStateChanged(auth, (user) => {
         const next = user?.uid ?? null;
         if (uid === next) return;
@@ -62,7 +60,7 @@
       });
     } catch {
       notice =
-        "Google sign-in could not load. Reload to retry. Guest reports stay on this browser.";
+        "Google sign-in could not load. Reload to retry. You can still browse the map.";
     } finally {
       settled = true;
       render();
@@ -93,7 +91,8 @@
   };
   document.addEventListener("click", async (event) => {
     if (!event.target.closest("[data-park-auth]") || busy || !settled) return;
-    if (location.hash) return alert("Use the public driver map to sign in.");
+    if (location.hash)
+      history.replaceState(null, "", location.pathname + location.search);
     if (!auth) return alert(notice);
     busy = true;
     render();
@@ -108,6 +107,8 @@
           : "Google sign-in failed. Check your connection and Firebase domain settings.",
       );
     } finally {
+      const status = document.getElementById("loginStatus");
+      if (status) status.textContent = "";
       busy = false;
       render();
     }

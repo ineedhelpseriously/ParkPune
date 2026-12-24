@@ -11,9 +11,12 @@
     <link rel="stylesheet" href="operations.css" />
     <script src="node_modules/lucide/dist/umd/lucide.js"></script>
   </head>
-  <body>
+  <body data-role="admin">
+    <script src="auth.js"></script>
+    <script src="role.js"></script>
     <header>
-      <a href="./" class="brand"><b>P</b> ParkPune</a><span>Operations</span
+      <a href="driver.html" class="brand"><b>P</b> ParkPune</a
+      ><span>Operations</span
       ><select id="site" aria-label="Facility"></select
       ><button id="theme" aria-label="Change theme"></button>
     </header>
@@ -22,8 +25,8 @@
         <nav id="nav"></nav>
         <div class="links">
           <a href="admin.html" id="studio">Garage studio ↗</a
-          ><a href="attendant.html" id="staff">Attendant ↗</a
-          ><a href="/?tool=inbox" id="inbox">Issue inbox ↗</a
+          ><a href="gate.html" id="staff">Attendant ↗</a
+          ><a href="/driver.html?tool=inbox" id="inbox">Issue inbox ↗</a
           ><a href="./">Driver map ↗</a>
         </div>
       </aside>

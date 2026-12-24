@@ -207,3 +207,73 @@ button.cvToast {
   background: var(--accent);
   color: #fff;
 }
+#civic :is(button, input, select),
+.cvOwner :is(button, input, select, summary) {
+  min-height: 44px;
+}
+#civic .cvClose {
+  font-size: 14px;
+}
+#civic .cvNav:empty {
+  display: none;
+}
+#civic :focus-visible,
+.cvOwner :focus-visible {
+  outline: 3px solid #2181f6;
+  outline-offset: 3px;
+}
+.cvOwner .cvRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.cvOwner article {
+  border: 1px solid var(--rule, #8e97a444);
+  border-radius: 16px;
+  padding: 16px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.cvOwner .cvSub {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.cvOwner .cvTag {
+  background: #147efd1a;
+  padding: 6px 12px;
+  border-radius: 18px;
+}
+.cvOwner :is(input, textarea, select, label) {
+  max-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  display: block;
+  margin: 6px 0 14px;
+}
+.cvOwner summary {
+  cursor: pointer;
+  line-height: 44px;
+}
+.cvOwner img {
+  max-width: 100%;
+  max-height: 260px;
+}
+.cvOwner button {
+  cursor: pointer;
+}
+.cvOwner .cvMain {
+  background: #1d4ed8;
+  color: white;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 12px;
+}
+#driverTabs [data-community-alerts]:not([hidden]) {
+  background: #bb3030;
+  color: white;
+  padding: 3px 6px;
+  font-size: 12px;
+  border-radius: 20px;
+}

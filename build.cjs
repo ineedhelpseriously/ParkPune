@@ -7,6 +7,8 @@ for (const name of files) {
     src = src
       .replaceAll("node_modules/leaflet/dist/", "/")
       .replaceAll("node_modules/lucide/dist/umd/", "/");
+  if (name === "studio-tools.js")
+    src = src.replaceAll("node_modules/pdfjs-dist/build/", "");
   fs.writeFileSync("dist/" + name, src);
 }
 for (const file of vendor)

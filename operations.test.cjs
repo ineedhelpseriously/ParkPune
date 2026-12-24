@@ -119,7 +119,8 @@ test("Approved sites produce bookable inventory and preserve later edits", () =>
   assert.equal(g.bookingRate, 46);
   assert.equal(g.opens, 6);
   assert.equal(g.closes, 22);
-  assert.equal(g.graceMinutes, 10);
+  assert.equal(g.graceMinutes, 15);
+  assert.ok(g.floors.every((f) => f.mode === "walkin"));
   assert.ok(
     g.floors.every(
       (f) => model.laneFits(f, f.lane) && f.bays.every((b) => model.fits(b, f)),

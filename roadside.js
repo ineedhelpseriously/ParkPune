@@ -7,22 +7,112 @@ const streetNames = [],
   streetInk = L.layerGroup().addTo(map);
 const istHour = () => new Date(Date.now() + 19800000).getUTCHours();
 const hourWord = (h) => (h % 12 || 12) + (h < 12 ? " am" : " pm");
-const curbColors = ["#009967", "#efad00", "#e04440", "#3261c8"];
-const curbText = ["Available", "Limited", "Full", "Mapped"];
-const curbById = parkingRules.lookup;
+const curbById = window.segmentLookup;
+const streetTints = {
+  blue: "#1769dc",
+  yellow: "#e3a500",
+  red: "#cf3744",
+  grey: "#727f91",
+};
+const streetLabels = {
+  blue: "Space likely",
+  yellow: "Limited",
+  red: "Full",
+  grey: "No recent info",
+};
+let colourPilot = new URLSearchParams(location.search).get("colours") === "1";
+let readings = new Map(),
+  readAt = 0,
+  pendingRead = false,
+  readError = false,
+  roadEta = 30;
 function toggleRoadside() {
-  roadside = !roadside;
-  cityFocus = null;
-  selectedCurb = null;
-  $("mapLayer").textContent = roadside ? "Parking lots" : "Roadside";
+  chooseMap(roadside ? "garage" : "street");
+}
+function chooseMap(type) {
+  roadside = type === "street";
+  cityFilter = roadside || type === "garage" ? "" : type;
+  cityFocus = selectedCurb = null;
+  cityNote = "";
+  $("mapLayer").textContent = roadside ? "Garages" : "Street";
   cityPins.clearLayers();
   streetInk.clearLayers();
+  $("cityPanel").scrollTop = 0;
   cityRefresh();
   requestAnimationFrame(() => map.invalidateSize({ pan: false }));
 }
+function cityChips() {
+  const key = roadside ? "street" : cityFilter || "garage";
+  return (
+    '<div class="cityFilters">' +
+    [
+      ["street", "Street"],
+      ["garage", "Garage"],
+      ["ev", "EV"],
+      ["free", "Free today"],
+    ]
+      .map(
+        ([id, text]) =>
+          `<button aria-pressed="${key === id}" onclick="chooseMap('${id}')">${text}</button>`,
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function loadColours() {
+  if (
+    !colourPilot ||
+    !roadside ||
+    !window.cityMode ||
+    document.hidden ||
+    pendingRead ||
+    Date.now() - readAt < 19500 ||
+    map.getZoom() < 16
+  )
+    return;
+  pendingRead = true;
+  fetch("/segments", { signal: AbortSignal.timeout(6000) })
+    .then((r) => {
+      if (!r.ok) throw Error();
+      return r.json();
+    })
+    .then((d) => {
+      readings = new Map(
+        d.date === parkingRules.today() ? d.segments.map((p) => [p.id, p]) : [],
+      );
+      readError = false;
+    })
+    .catch(() => {
+      readError = true;
+      readings.clear();
+    })
+    .finally(() => {
+      readAt = Date.now();
+      pendingRead = false;
+      if (roadside && window.cityMode) cityRefresh();
+    });
+}
+function changeColours() {
+  colourPilot = !colourPilot;
+  readAt = 0;
+  readings.clear();
+  cityRefresh();
+}
 function roadStart() {
+  $("citySearch").innerHTML = hubIcon("search") + "Where are you going?";
+  window.actorReady?.then(() => cityRefresh());
   const requested = new URLSearchParams(location.search).get("curb");
-  if (requested && parkingRules.active(requested)) openCurb(requested);
+  if (requested && curbById(requested)) openCurb(requested);
+  addEventListener("community-reports", () => {
+    if (roadside && window.cityMode) cityRefresh();
+  });
+  addEventListener("park-auth", () => {
+    if (roadside && window.cityMode) cityRefresh();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && window.cityMode && roadside) cityRefresh();
+  });
+  setInterval(loadColours, 20000);
   fetch("/street-network.json")
     .then((r) => r.json())
     .then(({ rows }) => {
@@ -46,6 +136,8 @@ function roadStart() {
     if (last !== today) {
       last = today;
       selectedCurb = null;
+      readings.clear();
+      readAt = 0;
       if (roadDate && roadDate < today) roadDate = null;
       cityRefresh();
     }
@@ -53,238 +145,213 @@ function roadStart() {
   }
   rollover();
 }
-function setRoadTime(date, hour, recent = false) {
-  roadDate = date || null;
-  roadHour = hour === null ? null : Number(hour);
-  onlyReports = recent;
-  selectedCurb = null;
-  cityRefresh();
-}
+
 function curbIssue() {
   const p = curbById(selectedCurb);
-  if (p && parkingRules.active(p.id)) return community("issue", { city: p.id });
-  if (modal.open) modal.close();
-  setRoadTime(null, null);
-  if ($("jumpZone")) $("jumpZone").click();
+  community("issue", p ? (p.pilot ? { section: p.id } : { city: p.id }) : {});
 }
 function openCurb(id) {
   const p = curbById(id);
-  if (!p || !parkingRules.active(id, roadDate || parkingRules.today())) return;
+  if (!p) return;
+  if (!roadside) chooseMap("street");
   stopDrive();
   cityNote = "";
   selectedCurb = id;
-  if (onlyReports && !reports[id]) onlyReports = false;
+  $("cityPanel").scrollTop = 0;
   map.setView(p, Math.max(map.getZoom(), 18), { animate: false });
   cityRefresh();
 }
-function curbStatus(p, date, h) {
-  const report = reports[p.id];
-  if (
-    !roadDate &&
-    roadHour === null &&
-    online &&
-    report &&
-    report.at > Date.now() - 300000 &&
-    parkingRules.today(report.at) === date
-  )
-    return {
-      v: report.state,
-      source: "Reported · " + age(report),
-      fresh: true,
-    };
-  const sample = window.curbHistory?.[p.id + ":" + h];
-  if (online && sample && !onlyReports)
-    return { v: sample[0], source: "Typical · " + sample[1] + " dates" };
-  return { v: 3, source: "Vacancy unknown" };
+const streetName = (p) => p.name.replace(/ · P[12]$/, "");
+let arrivalRoad = null,
+  previousStreetHtml = "";
+function roadCard(p) {
+  const rule = allowedSide(p.id),
+    blocked = rule.allowed === false;
+  const current = Date.now() - readAt < 45000 ? readings.get(p.id) : null;
+  const opposite = p.pilot
+    ? p.id.replace(/-[LR]-/, p.side === "left" ? "-R-" : "-L-")
+    : null;
+  const answers = (window.communityRecent || [])
+    .filter(
+      (a) =>
+        a.section === p.id &&
+        a.reply &&
+        a.reply.at > Date.now() - 3600000 &&
+        parkingRules.today(a.reply.at) === parkingRules.today(),
+    )
+    .sort((a, b) => b.reply.at - a.reply.at)
+    .slice(0, 3);
+  const latest = answers[0]?.reply;
+  let status = "No recent info";
+  if (blocked) status = "No parking today";
+  else if (current?.color && current.color !== "grey")
+    status = streetLabels[current.color] + " · " + current.ageMin + " min ago";
+  else if (latest) status = states[latest.state] + " reported · " + age(latest);
+  const guest = !window.actor || window.actor.role === "guest";
+  const date = new Intl.DateTimeFormat("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "Asia/Kolkata",
+  }).format(new Date());
+  const ask = guest
+    ? '<a href="/">Sign in to ask locals</a>'
+    : `<select aria-label="Arrival in minutes" onchange="roadEta=Number(this.value)">${[15, 30, 60].map((n) => `<option value=${n} ${roadEta === n ? "selected" : ""}>In ${n} min</option>`).join("")}</select><button class="askHere" onclick="askLocals('${p.id}',roadEta)">Ask locals</button>`;
+  const responses = answers
+    .map(
+      (a) =>
+        `<small> ${states[a.reply.state]} · ${escHub(a.reply.crowd || "Rush unknown")} · ${age(a.reply)} · ${a.reply.verified ? "GPS + photo" : "Unverified"} ${a.proof ? `<button onclick="communityPhoto('${a.id}')">View photo</button>` : ""}</small>`,
+    )
+    .join("");
+  const prompt =
+    arrivalRoad === p.id && driving === null && !guest && !blocked
+      ? `<div class="roadButtons"><small>Once parked, share what you saw</small><button onclick="arrivalSignal(0)">Spot found</button><button onclick="arrivalSignal(2)">No spot</button><button onclick="arrivalSignal(0)">Leaving</button></div>`
+      : "";
+  return `<div class=curbIntro><div class=curbHeading><b>${escHub(streetName(p))}</b>${opposite ? `<button onclick="openCurb('${opposite}')">Other side</button>` : ""}</div><strong>${status}</strong>
+  <small>${date} · ${parkingRules.rule(parkingRules.today()) === "P1" ? "odd" : "even"} date · ${rule.note}</small>
+  <div class=roadButtons>${blocked ? "" : ask}<a href="${navUrl(p)}&travelmode=driving" onclick="arrivalRoad='${p.id}';setTimeout(cityRefresh,100)" target=_blank rel=noreferrer>Navigate ↗</a></div>
+  ${prompt}${responses}
+  <small>Space isn't guaranteed. Report only when stopped.</small>
+  ${p.pilot ? "<small>Community check only · Side restrictions unverified</small>" : curbEvidence(p)}
+  ${rule.label ? "<small>Mapped " + rule.mappedOn + " · Signs unverified</small>" : ""}
+  ${!blocked && window.curbHistory?.[p.id + ":" + istHour()] ? "<small>Typical this hour · " + states[window.curbHistory[p.id + ":" + istHour()][0]] + " · historical only</small>" : ""}
+  </div>`;
+}
+async function arrivalSignal(state) {
+  const id = arrivalRoad;
+  if (!id) return;
+  arrivalRoad = null;
+  cityRefresh();
+  try {
+    await window.parkingSignal(id, state);
+    cityNote = "Thanks. Your observation was shared.";
+  } catch (e) {
+    cityNote = e.message;
+    arrivalRoad = id;
+  }
+  cityRefresh();
 }
 function roadRefresh() {
+  loadColours();
   const panel = $("cityPanel"),
-    today = parkingRules.today(),
-    date = roadDate || today,
-    h = roadHour ?? istHour(),
-    rule = parkingRules.rule(date);
-  if (!$("hourlyCurb")) {
-    panel.innerHTML = `<div class=curbHeading><strong>Roadside parking</strong><small><button class="guideLink" onclick="parkingGuide()">Sources ↗</button></small></div>
- <div class=ruleDate><input type=date aria-label="Parking date in Pune" id=roadDate onchange="setRoadTime(this.value,roadHour??istHour())"><b id=ruleLabel></b></div>
- <div class=hourControls><button id=nowCurb onclick="setRoadTime(null,null)">Now</button><select id=hourlyCurb aria-label="Parking hour in Pune" onchange="setRoadTime(roadDate,this.value)">${Array.from({ length: 24 }, (_, i) => '<option value="' + i + '">' + hourWord(i) + " – " + hourWord((i + 1) % 24) + "</option>").join("")}</select><button id=observed onclick="setRoadTime(null,null,!onlyReports)">Reports only</button></div>
- <div class=curbLegend>${curbText.map((t, i) => '<span><i style="background:' + curbColors[i] + '"></i>' + t + "</span>").join("")}</div>
- <small id=curbStatus></small><div id=roadDetail></div><div id=roadList></div>
- <details class=roadHelp><summary>Where do these rules come from?</summary>Parking comes from explicit OpenStreetMap parking points, bays and side tags. A road tag identifies the side only. Entrances, signs and other local restrictions still apply. P1 uses odd calendar dates and P2 even dates in Pune. The map cannot verify current signs, hours or temporary bans. Colours show recent reports or an hourly trend from at least three dates. Blue indicates a parking feature with unknown vacancy. Only locations with a P1 or P2 label alternate by date. Report only while parked.</details>`;
-    requestAnimationFrame(() => map.invalidateSize({ pan: false }));
-  }
-  $("roadDate").min = today;
-  if (document.activeElement !== $("roadDate") || roadDate === null)
-    $("roadDate").value = date;
-  $("ruleLabel").textContent =
-    rule === "P1" ? "P1 where signed" : "P2 where signed";
-  $("nowCurb").setAttribute(
-    "aria-pressed",
-    String(!roadDate && roadHour === null && !onlyReports),
-  );
-  $("observed").setAttribute("aria-pressed", String(onlyReports));
-  $("hourlyCurb").value = h;
-  const zoomed = map.getZoom() >= 16,
     center = map.getCenter(),
+    zoomed = map.getZoom() >= 16,
     bounds = map.getBounds();
-  const list = parkingRules.sections
-    .filter((p) => parkingRules.active(p.id, date))
+  const list = segmentList
     .map((p) => ({
       ...p,
-      ...curbStatus(p, date, h),
-      d: map.distance(p, center),
+      d: map.distance(center, p),
+      ruleToday: allowedSide(p.id),
     }))
-    .filter((p) => !onlyReports || p.fresh)
     .sort((a, b) => a.d - b.d);
   const visible = list.filter(
     (p) => zoomed && bounds.intersects(L.latLngBounds(p.geometry)),
   );
-  const pick = visible.find((p) => p.id === selectedCurb) || visible[0];
+  const pick =
+    visible.find((p) => p.id === selectedCurb) ||
+    visible.find((p) => p.ruleToday.allowed !== false);
   selectedCurb = pick?.id || null;
   streetInk.clearLayers();
-  if (!zoomed) overviewCurbs(list, bounds);
-  for (const p of visible) {
-    const shape = curbShape(p, p === pick).addTo(streetInk);
-    shape.on("click", () => openCurb(p.id));
-    if (p === pick)
-      shape.bindTooltip(
-        (p.rule || "Parking") +
-          " · " +
-          (p.v === 3 ? "Vacancy unknown" : curbText[p.v]),
-        {
-          permanent: true,
-          direction: "top",
-          className: "curbTag",
-          offset: [0, -8],
-        },
+  const placed = [];
+  for (const p of zoomed ? visible : list) {
+    if (!bounds.contains(p) && !zoomed) continue;
+    const disabled = p.ruleToday.allowed === false;
+    const color =
+      colourPilot && Date.now() - readAt < 45000 && p.ruleToday.allowed
+        ? readings.get(p.id)?.color || "grey"
+        : "grey";
+    const label =
+      escHub(streetName(p)) +
+      " · " +
+      (disabled
+        ? "No parking today"
+        : p.ruleToday.allowed
+          ? streetLabels[color]
+          : "Check signboards");
+    if (zoomed && (colourPilot || p.rule)) {
+      const shape = curbShape({ ...p, color, disabled }, p === pick).addTo(
+        streetInk,
       );
-    else shape.bindTooltip(escHub(p.name) + " · " + curbText[p.v]);
-  }
-  if (positionPin) positionPin.bringToFront();
-  $("curbStatus").textContent =
-    (cityNote ? cityNote + " · " : "") +
-    (!online ? "Reports offline · " : "") +
-    "IST · Blue = mapped, vacancy unknown";
-  const detail = $("roadDetail");
-  const label = (p) =>
-    '<b class=roadLabel style="--level:' +
-    curbColors[p.v] +
-    '">' +
-    curbText[p.v] +
-    "</b>";
-  if (!pick) {
-    const heading = onlyReports
-      ? "No recent reports in view"
-      : zoomed
-        ? "No mapped roadside parking in view"
-        : list.length +
-          " mapped sections · " +
-          list.filter((p) => p.rule).length +
-          " on " +
-          rule;
-    detail.innerHTML =
-      "<div class=curbIntro><b>" +
-      heading +
-      "</b>" +
-      (list.length
-        ? "<button id=jumpZone onclick=\"openCurb('" +
-          list[0].id +
-          "')\">Show nearest · " +
-          escHub(list[0].name.split(" · ")[0]) +
-          " · " +
-          cityDistance(center, list[0]) +
-          "</button>"
-        : '<button onclick="setRoadTime(null,null)">Show mapped sections</button>') +
-      "</div>";
-  } else {
-    const report =
-      date === today
-        ? "<button id=reportCurb onclick=\"cityCheck('" +
-          pick.id +
-          "')\">Report now</button><button onclick=\"community('issue',{city:'" +
-          pick.id +
-          "'})\">Issue</button>"
-        : "";
-    detail.innerHTML = `<div class=curbIntro><div class=curbHeading><b>${escHub(pick.name)}</b>${label(pick)}</div>${curbEvidence(pick)}<small>${pick.source} · ${hourWord(h)} IST</small>
- <div class=roadButtons>${report}<a href="${navUrl(pick)}&travelmode=driving" target=_blank rel=noreferrer>Directions ↗</a></div></div>`;
-  }
-  const priorScroll = $("roadList").scrollTop;
-  const roadName = (p) => p.name.split(" · ")[0];
-  const groups = new Map();
-  for (const p of list) {
-    const name = roadName(p);
-    if (!groups.has(name)) groups.set(name, []);
-    groups.get(name).push(p);
-  }
-  const unique = [...groups.values()]
-    .map((items) => items[0])
-    .filter((p) => !pick || roadName(p) !== roadName(pick));
-  const areaNote = guideNear(center);
-  const fallback =
-    !onlyReports && zoomed && !pick
-      ? puneSpots
-          .filter((l) => ["yes", "permissive"].includes(l.access))
-          .sort((a, b) => map.distance(center, a) - map.distance(center, b))[0]
-      : null;
-  if (fallback && (!list.length || map.distance(center, fallback) < list[0].d))
-    detail.innerHTML +=
-      "<button class=curbRow onclick=\"toggleRoadside();selectCity('" +
-      fallback.id +
-      "')\"><span>Closer off-street option<small>" +
-      escHub(fallback.name) +
-      "</small></span><b>" +
-      cityDistance(center, fallback) +
-      "</b></button>";
-  if (areaNote) detail.innerHTML += areaNote;
-  $("roadList").innerHTML = list.length
-    ? "<h3>Nearby roads · nearest section</h3>" +
-      unique
-        .filter((p) => p !== pick)
-        .map(
-          (p) =>
-            `<button class=curbRow onclick="openCurb('${p.id}')"><span>${escHub(roadName(p))}<small>${cityDistance(center, p)} · ${groups.get(roadName(p)).length} mapped · ${p.source}</small></span>${label(p)}</button>`,
-        )
-        .join("")
-    : "";
-  $("roadList").scrollTop = priorScroll;
-}
-
-// Counts on the overview refer to mapped sections, never a number of vacant spaces.
-function overviewCurbs(list, bounds) {
-  const groups = [];
-  for (const p of list) {
-    if (!bounds.contains(p)) continue;
-    const pixel = map.latLngToContainerPoint(p);
-    const group = groups.find((g) => pixel.distanceTo(g.pixel) < 48);
-    if (group) group.items.push(p);
-    else groups.push({ pixel, items: [p] });
-  }
-  for (const { items } of groups) {
-    const p = items[0],
-      count = items.length;
-    const label = count > 1 ? count + " mapped sections" : p.name;
+      shape.bindTooltip(label).on("click", () => openCurb(p.id));
+      continue;
+    }
+    const point = map.latLngToContainerPoint(p);
+    if (
+      (disabled && p !== pick) ||
+      (p !== pick &&
+        placed.some((pt) => point.distanceTo(pt) < (zoomed ? 48 : 76)))
+    )
+      continue;
+    placed.push(point);
     const icon = L.divIcon({
       className: "curbCluster",
-      iconSize: [36, 32],
-      html: "<span>" + (count > 1 ? count : "P") + "</span>",
+      iconSize: [32, 32],
+      html:
+        '<span class="' +
+        (p === pick ? "selected" : "") +
+        '">' +
+        (disabled ? "×" : "S") +
+        "</span>",
     });
-    L.marker(p, { icon, title: label, alt: label })
-      .bindTooltip(escHub(label))
-      .on("click", () => {
-        if (count === 1 || map.getZoom() >= 15) return openCurb(p.id);
-        stopDrive();
-        cityNote = "";
-        selectedCurb = null;
-        map.fitBounds(
-          items.map((x) => [x.lat, x.lng]),
-          { padding: [60, 95], maxZoom: 17, animate: false },
-        );
-      })
+    L.marker(p, {
+      icon,
+      title: streetName(p),
+      alt: streetName(p),
+      zIndexOffset: p === pick ? 1000 : 0,
+    })
+      .bindTooltip(label)
+      .on("click", () => openCurb(p.id))
       .addTo(streetInk);
+  }
+  if (positionPin) positionPin.bringToFront();
+  const nearby = new Map();
+  for (const p of list) {
+    if (p.ruleToday.allowed === false) continue;
+    const street = streetName(p).split(" · ")[0];
+    if (pick && street === streetName(pick).split(" · ")[0]) continue;
+    if (!nearby.has(street)) nearby.set(street, p);
+  }
+  const rows = [...nearby]
+    .slice(0, 8)
+    .map(
+      ([name, p], i) =>
+        `<button ${i === 0 ? "id=jumpZone" : ""} class=curbRow onclick="openCurb('${p.id}')"><span>${escHub(name)}<small>${p.ruleToday.allowed ? "Alternate-day signs mapped" : "Check signboards"}</small></span><b>${cityDistance(center, p)}</b></button>`,
+    )
+    .join("");
+  const legend = colourPilot
+    ? `<div class="curbLegend">${Object.entries(streetLabels)
+        .map(
+          ([key, label]) =>
+            '<span><i style="background:' +
+            streetTints[key] +
+            '"></i>' +
+            label +
+            "</span>",
+        )
+        .join(
+          "",
+        )}</div><small>Dashed · No parking today. Grey also marks unverified rules. ${!zoomed ? "Zoom in to see the pilot." : readError ? "Readings offline. Retrying…" : ""}</small>`
+    : "";
+  const scroll = panel.scrollTop;
+  const html =
+    cityChips() +
+    `<div class=curbHeading><strong>Street parking</strong><button class=guideLink onclick="parkingGuide()">Sources ↗</button></div>
+    ${cityNote ? "<small role=status>" + escHub(cityNote) + "</small>" : ""}
+    ${pick ? roadCard(pick) : "<small>" + (zoomed ? "No street checks in view. " : "") + "Select an S pin or choose a nearby street to ask locals.</small>"}
+    ${guideNear(center)}
+    <button id=colourSwitch aria-pressed="${colourPilot}" onclick="changeColours()">Road colours · Pilot ${colourPilot ? "on" : "off"}</button>
+    ${legend}<div id=roadList><h3>Near the map centre</h3>${rows}</div>`;
+  if (previousStreetHtml !== html || !$("roadList")) {
+    if (document.activeElement?.matches("#cityPanel select")) return;
+    previousStreetHtml = html;
+    panel.innerHTML = html;
+    panel.scrollTop = scroll;
   }
 }
 function curbShape(p, pick) {
   const opts = {
-    color: curbColors[p.v],
+    color: streetTints[p.color],
+    dashArray: p.disabled ? "4 6" : undefined,
     weight: pick ? 5 : 3,
     opacity: 1,
     fillOpacity: 0.52,
@@ -319,8 +386,10 @@ function curbShape(p, pick) {
 }
 function curbEvidence(p) {
   const kind =
-    p.rule ||
-    { point: "Mapped point", bay: "Parking bay", lane: "Mapped curb" }[p.kind];
+    (p.rule ? "Alternate dates" : "") ||
+    { point: "Mapped point", bay: "Parking bay", lane: "Mapped roadside spot" }[
+      p.kind
+    ];
   const source = p.id.split("_")[0];
   const href =
     "https://www.openstreetmap.org/" +
@@ -399,7 +468,7 @@ function guideNear(center) {
       18.5717801,
       73.7765732,
       "Balewadi",
-      "Check P1/P2 signs toward the municipal school. No parking toward High Street.",
+      "Check alternate-day signs toward the municipal school. No parking toward High Street.",
     ],
     [18.5629, 73.80272, "Aundh", "Use the marked bays on DP Road."],
     [

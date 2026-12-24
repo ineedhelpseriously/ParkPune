@@ -286,3 +286,82 @@
     max-height: 48dvh;
   }
 }
+
+.city #cityPanel {
+  overflow: auto;
+}
+#cityPanel > * {
+  flex-shrink: 0;
+}
+#cityPanel .cityList,
+#roadList {
+  flex: none;
+  max-height: none;
+}
+#cityPanel .cityFilters {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+#cityPanel .cityFilters button {
+  flex: 1;
+  min-height: 44px;
+  padding: 8px;
+}
+#cityPanel .roadButtons {
+  flex-wrap: wrap;
+}
+#cityPanel .roadButtons select {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  padding: 0 9px;
+  min-height: 44px;
+}
+#cityPanel .roadButtons button,
+#cityPanel .roadButtons a,
+#cityPanel .cityActions button,
+#cityPanel .cityActions a {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+#cityPanel .askHere,
+#cityPanel .bookGarage {
+  background: var(--accent);
+  color: white;
+}
+#cityPanel .curbIntro strong {
+  display: block;
+  font-size: 14px;
+  margin: 6px 0;
+}
+#cityPanel #colourSwitch {
+  font-size: 13px;
+  min-height: 44px;
+}
+.curbCluster span {
+  background: #435261;
+  border-radius: 50%;
+}
+.curbCluster .selected {
+  outline: 4px solid #687c9450;
+  background: #1c2437;
+}
+.curbLegend {
+  flex-wrap: wrap;
+}
+@media (max-width: 940px) {
+  .city #cityPanel {
+    height: 36dvh;
+    max-height: 36dvh;
+  }
+  #cityPanel .cityFilters button {
+    font-size: 12px;
+    padding: 4px;
+  }
+  #cityPanel .curbHeading .guideLink {
+    min-height: 36px;
+  }
+}
