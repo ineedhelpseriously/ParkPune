@@ -108,21 +108,7 @@ function bayExtras() {
       };
       const ok = !taken.has(b.num) && fits(b, target) && length >= unit * count;
       valid &&= ok;
-      const ghost = document.createElement("span");
-      ghost.className = "ghost";
-      ghost.textContent = (target.prefix || "") + b.num;
-      ghost.style.cssText =
-        "position:absolute;pointer-events:none;z-index:8;display:grid;place-content:center;color:white;border:2px dashed white;left:" +
-        b.x +
-        "px;top:" +
-        b.y +
-        "px;width:" +
-        bw +
-        "px;height:" +
-        bh +
-        "px;background:" +
-        (ok ? "#116757ce" : "#c22936ce");
-      canvas.append(ghost);
+      drawGhost(b, ok);
       preview.push(b);
     }
     $("acceptRow").disabled = !valid;
@@ -132,6 +118,139 @@ function bayExtras() {
         : "Check row length, unique numbers, aisle and other bays.",
     );
   }
+  function drawGhost(b, ok) {
+    const [bw, bh] = size(b);
+    const ghost = document.createElement("span");
+    ghost.className = "ghost";
+    ghost.textContent = (target.prefix || "") + b.num;
+    ghost.style.cssText =
+      "position:absolute;pointer-events:none;z-index:8;display:grid;place-content:center;color:white;border:2px dashed white;left:" +
+      b.x +
+      "px;top:" +
+      b.y +
+      "px;width:" +
+      bw +
+      "px;height:" +
+      bh +
+      "px;background:" +
+      (ok ? "#116757ce" : "#c22936ce");
+    canvas.append(ghost);
+  }
+  // Detect white, enclosed rectangles on a clean plan, entirely on this device.
+  // Bound raster size and proposal count independently of uploaded resolution.
+  function detectRectangles(img, f) {
+    const sheet = document.createElement("canvas");
+    const scale = Math.min(
+      1,
+      1500 / Math.max(img.naturalWidth, img.naturalHeight),
+    );
+    const w = (sheet.width = Math.max(1, Math.round(img.naturalWidth * scale))),
+      h = (sheet.height = Math.max(1, Math.round(img.naturalHeight * scale)));
+    const ctx = sheet.getContext("2d");
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const pixels = ctx.getImageData(0, 0, w, h).data,
+      queue = new Int32Array(w * h),
+      empty = new Uint8Array(w * h),
+      out = [];
+    for (let i = 0; i < empty.length; i++)
+      empty[i] = pixels[4 * i] + pixels[4 * i + 1] + pixels[4 * i + 2] > 570;
+    for (let i = 0; i < empty.length && out.length < 200; i++) {
+      if (!empty[i]) continue;
+      let head = 0,
+        end = 0,
+        l = w,
+        r = 0,
+        t = h,
+        b = 0;
+      function enqueue(j) {
+        if (empty[j]) {
+          empty[j] = 0;
+          queue[end++] = j;
+        }
+      }
+      enqueue(i);
+      while (head < end) {
+        const j = queue[head++],
+          x = j % w,
+          y = Math.floor(j / w);
+        l = Math.min(l, x);
+        r = Math.max(r, x);
+        t = Math.min(t, y);
+        b = Math.max(b, y);
+        if (x > 0) enqueue(j - 1);
+        if (x < w - 1) enqueue(j + 1);
+        enqueue(j - w);
+        enqueue(j + w);
+      }
+      const rw = r - l + 1,
+        rh = b - t + 1,
+        ratio = Math.max(rw, rh) / Math.min(rw, rh);
+      if (
+        !l ||
+        !t ||
+        r === w - 1 ||
+        b === h - 1 ||
+        Math.min(rw, rh) < 9 ||
+        end < rw * rh * 0.83 ||
+        ratio < 1.35 ||
+        ratio > 2.35
+      )
+        continue;
+      const turn = rw > rh,
+        [bw, bh] = size({ turn });
+      const fitScale = Math.min(f.w / w, f.h / h);
+      out.push({
+        turn,
+        x: Math.round((f.w + (l + r + 1 - w) * fitScale - bw) / 2),
+        y: Math.round((f.h + (t + b + 1 - h) * fitScale - bh) / 2),
+      });
+    }
+    return out.sort(
+      (a, b) => Math.round(a.y / 20) - Math.round(b.y / 20) || a.x - b.x,
+    );
+  }
+  $("detect").onclick = async () => {
+    clear();
+    const img = canvas.querySelector("img.reference");
+    if (!img) return message("Choose a plan in Trace floor plan first.");
+    const f = floor();
+    try {
+      await img.decode();
+    } catch {
+      return message("Image unavailable. Try another plan.");
+    }
+    if (f !== floor() || !img.isConnected) return;
+    const first = +$("first").value,
+      kind = $("kind").value;
+    if (!Number.isSafeInteger(first) || first < 1 || !parking({ kind }))
+      return message("Choose a bay type and starting number.");
+    const test = { ...f, bays: f.bays.slice() };
+    target = f;
+    for (const box of detectRectangles(img, f)) {
+      const b = {
+        ...box,
+        num: first + preview.length,
+        kind,
+        mode: $("mode").value,
+        ...bayExtras(),
+      };
+      if (test.bays.some((old) => old.num === b.num) || !fits(b, test))
+        continue;
+      test.bays.push(b);
+      preview.push(b);
+      drawGhost(b, true);
+    }
+    $("acceptRow").disabled = !preview.length;
+    $("cancelRow").hidden = !preview.length;
+    message(
+      preview.length
+        ? preview.length +
+            " proposals. Check against the plan before accepting. Edit individual bays before publishing."
+        : "No clear rectangles fit. Resize the frame or draw rows.",
+    );
+  };
   for (const id of [
     "count",
     "first",

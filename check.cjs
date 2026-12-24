@@ -83,6 +83,40 @@ const { spawn } = require("node:child_process");
       document.getElementById("title").textContent.includes("Floor 1"),
     );
     await owner.click("#add");
+    await owner.setInputFiles("#traceFile", {
+      name: "demo.pdf",
+      mimeType: "application/pdf",
+      buffer: await owner.pdf({ pageRanges: "1" }),
+    });
+    await owner.waitForSelector("#frame img.reference");
+    for (const count of [4, 6, 8]) {
+      const data = await owner.evaluate((n) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 680;
+        canvas.height = 420;
+        const c = canvas.getContext("2d");
+        c.fillStyle = "white";
+        c.fillRect(0, 0, 680, 420);
+        c.lineWidth = 2;
+        for (let i = 0; i < n; i++)
+          c.strokeRect(
+            10 + i * (n === 6 ? 90 : 65),
+            n === 4 ? 275 : 45,
+            n === 6 ? 80 : 50,
+            n === 6 ? 50 : 80,
+          );
+        return canvas.toDataURL().split(",")[1];
+      }, count);
+      await owner.setInputFiles("#traceFile", {
+        name: "plan.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(data, "base64"),
+      });
+      await owner.click("#detect");
+      await owner.waitForSelector(".ghost");
+      assert.equal(await owner.locator(".ghost").count(), count);
+      await owner.click("#cancelRow");
+    }
     await owner.check("#reservedFloor");
     await owner.fill("#prefix", "B2-");
     await owner.press("#prefix", "Tab");

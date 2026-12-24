@@ -72,10 +72,11 @@ document.getElementById("traceFile").onchange = async (e) => {
       const pdf = await import("./node_modules/pdfjs-dist/build/pdf.mjs");
       pdf.GlobalWorkerOptions.workerSrc =
         "./node_modules/pdfjs-dist/build/pdf.worker.mjs";
-      const doc = await pdf.getDocument({
+      const task = pdf.getDocument({
         data: await file.arrayBuffer(),
         isEvalSupported: false,
-      }).promise;
+      });
+      const doc = await task.promise;
       const number =
         doc.numPages > 1
           ? Number(prompt("Page number (1–" + doc.numPages + ")", "1"))
@@ -89,7 +90,7 @@ document.getElementById("traceFile").onchange = async (e) => {
       canvas.width = viewport.width;
       canvas.height = viewport.height;
       await page.render({ canvas, viewport }).promise;
-      await doc.destroy();
+      await task.destroy();
       const blob = await new Promise((resolve) => canvas.toBlob(resolve));
       refs.set(f, { url: URL.createObjectURL(blob) });
       if (f === floor()) draw();
